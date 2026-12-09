@@ -19,18 +19,11 @@ configMapGenerator:
   - prometheus.yml=config/prometheus-config.yaml
   options:
     disableNameSuffixHash: true
-- name: cmc-targets
+# Mounted as a directory rather than with subPath, so when it changes the
+# kubelet updates the file in place and Prometheus picks the new targets up
+# without a restart.
+- name: bmc-targets
   files:
-  - files/cmc_targets.yaml
-  options:
-    disableNameSuffixHash: true
-- name: idrac-targets
-  files:
-  - files/idrac_targets.yaml
-  options:
-    disableNameSuffixHash: true
-- name: lenovo-targets
-  files:
-  - files/lenovo_targets.yaml
+  - files/bmc_targets.yaml
   options:
     disableNameSuffixHash: true

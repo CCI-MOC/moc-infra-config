@@ -13,10 +13,16 @@ configMapGenerator:
     options:
       disableNameSuffixHash: true
     files:
-    - files/idrac_overview.json
+    - files/idrac.json
 
   - name: grafana-dashboard-status-alternative
     options:
       disableNameSuffixHash: true
     files:
     - files/status-alternative.json
+
+  - name: grafana-dashboard-cluster-hardware
+    options:
+      disableNameSuffixHash: true
+    files:
+    - files/cluster-hardware.json

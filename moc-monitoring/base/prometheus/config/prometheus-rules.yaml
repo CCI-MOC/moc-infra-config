@@ -1,147 +1,234 @@
+# Every BMC series carries cluster, role, node, node_name and bmc_type from
+# bmc_targets.yaml (see moc-monitoring/bmc-targets/), so alerts inherit them and
+# Alertmanager groups and formats on them.
+#
+# None of the BMC alerts cover cluster="unassigned" (ESI nodes, spares, dead
+# BMCs). That hardware is still scraped and shows in the dashboard's
+# "Unassigned hardware" row, but it never notifies.
+#
+# The `hardware` annotation looks up the model and service tag/serial, which is
+# what a support case needs. It's a template query rather than a join in the
+# expression so the expressions stay readable and still fire when the Redfish
+# scrape is what's broken.
 groups:
-- name: idrac.recording
+- name: bmc.recording
   rules:
+  # Dell's service tag is in sku; Lenovo's serial number is in serial.
   - record: idrac_system_machine_info_fixed
     expr: |
       label_replace(idrac_system_machine_info{manufacturer="Dell Inc."}, "unique_id", "$1", "sku", "(.*)")
       or
       label_replace(idrac_system_machine_info{manufacturer!="Dell Inc."}, "unique_id", "$1", "serial", "(.*)")
 
-- name: idrac.alerts
+- name: bmc.reachability
   rules:
-  - alert: IDRACSystemHealthCritical
-    expr: idrac_system_health{status="Critical"} * on (instance) group_left(hostname, model, unique_id) idrac_system_machine_info_fixed
-    for: 10m
+  - alert: BMCUnreachable
+    expr: probe_success{job="idrac_ping", cluster!="unassigned"} == 0
+    for: 15m
+    labels:
+      severity: warning
+    annotations:
+      summary: "BMC not answering ping"
+      description: >-
+        The host may still be running, but out-of-band access and hardware
+        monitoring for it are gone until the BMC is back.
+
+  - alert: BMCRedfishScrapeFailing
+    expr: up{job="idrac_exporter", cluster!="unassigned"} == 0
+    for: 30m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Redfish scrape failing"
+      description: >-
+        idrac-exporter can't read this BMC over Redfish, so its component
+        health (memory, drives, PSUs, fans) isn't being checked. Usually the
+        monitoring account is missing or locked out on the BMC, or the BMC's web
+        service needs a reset.
+
+  - alert: BMCIPMIScrapeFailing
+    expr: ipmi_up{collector="ipmi", cluster!="unassigned"} == 0
+    for: 30m
+    labels:
+      severity: warning
+    annotations:
+      summary: "IPMI scrape failing"
+      description: >-
+        ipmi-exporter can't read this BMC's sensors, so temperature, voltage,
+        PSU and CMOS battery checks aren't running. Check that IPMI over LAN is
+        enabled and the monitoring account exists on the BMC.
+
+- name: hardware.power
+  rules:
+  - alert: HostPoweredOff
+    expr: idrac_system_power_on{cluster!="unassigned"} == 0
+    for: 15m
+    labels:
+      severity: '{{ if eq $labels.role "control" }}critical{{ else }}warning{{ end }}'
+    annotations:
+      summary: "Host is powered off"
+      description: >-
+        The BMC reports the host powered off. If that's on purpose, silence
+        this, or take the host out of the oac-infra inventory and regenerate
+        bmc_targets.yaml.
+      hardware: &hardware >-
+        {{ with query (printf "idrac_system_machine_info_fixed{instance='%s'}" $labels.instance) }}{{ with first . }}{{ .Labels.model }}, service tag/serial {{ .Labels.unique_id }}{{ end }}{{ end }}
+
+# Component health from Redfish (idrac-exporter).
+- name: hardware.redfish
+  rules:
+  - alert: HostHealthCritical
+    expr: idrac_system_health{status="Critical", cluster!="unassigned"}
+    for: 15m
     labels:
       severity: critical
     annotations:
-      summary: "System health critical for {{ $labels.instance }}"
-      description: |
-        "The System health status for {{ $labels.instance }} is critical.
-        Host: {{ $labels.hostname }}, Model: {{ $labels.model }}, Identifier: {{ $labels.unique_id }})"
+      summary: "System health is Critical"
+      description: >-
+        The BMC's overall health rollup is Critical. Look for a component alert
+        on the same host; if there isn't one, the BMC's event log says why.
+      hardware: *hardware
 
-  - alert: IDRACChassisAmbientTempHigh
-    expr: idrac_sensors_temperature{name="Chassis Ambient Temp"} > 50
-    # Assuming 'for' duration wasn't specified or is 10m
-    for: 10m
+  - alert: MemoryModuleUnhealthy
+    expr: idrac_memory_module_health{status!="OK", cluster!="unassigned"}
+    for: 15m
     labels:
-      severity: warning  # Temp might be warning instead of critical
+      severity: '{{ if eq $labels.status "Critical" }}critical{{ else }}warning{{ end }}'
     annotations:
-      summary: "iDRAC chassis ambient temperature high for {{ $labels.instance }}"
-      description: |
-        "Chassis Ambient Temp on {{ $labels.instance }} is above 50°C ({{ $value }}°C)."
+      summary: "DIMM {{ $labels.id }} is {{ $labels.status }}"
+      hardware: *hardware
 
-  - alert: IDRACMemoryModuleIssue
-    expr: idrac_memory_module_health{status!="OK"} * on (instance) group_left(hostname, model, unique_id) idrac_system_machine_info_fixed
-    for: 10m
+  - alert: DriveUnhealthy
+    expr: idrac_storage_drive_health{status!="OK", cluster!="unassigned"}
+    for: 15m
     labels:
-      severity: critical
+      severity: '{{ if eq $labels.status "Critical" }}critical{{ else }}warning{{ end }}'
     annotations:
-      summary: "Memory module issue in {{ $labels.instance }}"
-      description: |
-        "Memory module {{ $labels.id }} on system {{ $labels.instance }} is in {{ $labels.status }} state.
-        Host: {{ $labels.hostname }}, Model: {{ $labels.model }}, Identifier: {{ $labels.unique_id }})"
+      summary: "Drive {{ $labels.id }} is {{ $labels.status }}"
+      hardware: *hardware
 
-  - alert: IDRACDriveIssue
-    expr: idrac_storage_drive_health{status!="OK"} * on (instance) group_left(hostname, model, unique_id) idrac_system_machine_info_fixed
-    for: 10m
+  - alert: StorageVolumeUnhealthy
+    expr: idrac_storage_volume_health{status!="OK", cluster!="unassigned"}
+    for: 15m
     labels:
-      severity: critical
+      severity: '{{ if eq $labels.status "Critical" }}critical{{ else }}warning{{ end }}'
     annotations:
-      summary: "Drive issue on {{ $labels.instance }}"
-      description: |
-        "Storage device {{ $labels.id }} on system {{ $labels.instance }} is in {{ $labels.status }} state.
-        Host: {{ $labels.hostname }}, Model: {{ $labels.model }}, Identifier: {{ $labels.unique_id }})"
+      summary: "Volume {{ $labels.id }} is {{ $labels.status }}"
+      description: "A RAID volume that isn't OK is usually degraded: one more drive failure may lose it."
+      hardware: *hardware
 
-  - alert: IPMIPowerSupplyRedundancyLost
-    expr: |
-      (
-        ipmi_sensor_state{name="PS Redundancy", type="Power Supply"} == 2
-      ) * on (instance) group_left(hostname, model, unique_id) idrac_system_machine_info_fixed
-      or
-      (
-        ipmi_sensor_state{name="PS Redundancy", type="Power Supply"} == 2
-      )
-    for: 10m
+  - alert: StorageControllerUnhealthy
+    expr: idrac_storage_health{status!="OK", cluster!="unassigned"}
+    for: 15m
     labels:
-      severity: critical
+      severity: '{{ if eq $labels.status "Critical" }}critical{{ else }}warning{{ end }}'
     annotations:
-      summary: "IPMI PSU redundancy lost on {{ $labels.instance }}"
-      description: |
-        "Power supply redundancy is lost on {{ $labels.instance }} (sensor: {{ $labels.name }}).
-        {{ if $labels.hostname }}Host: {{ $labels.hostname }}{{ if $labels.model }}, Model: {{ $labels.model }}{{ end }}{{ if $labels.unique_id }}, ID: {{ $labels.unique_id }}{{ end }}{{ else }}Note: Limited system information available{{ end }}"
+      summary: "Storage controller {{ $labels.id }} is {{ $labels.status }}"
+      hardware: *hardware
 
-  - alert: IPMIDriveSlotIssue
-    expr: |
-      (
-        ipmi_sensor_state{type="Drive Slot"} == 2
-      ) * on (instance) group_left(hostname, model, unique_id) idrac_system_machine_info_fixed
-      or
-      (
-        ipmi_sensor_state{type="Drive Slot"} == 2
-      )
-    for: 10m
+  - alert: ControllerBatteryUnhealthy
+    expr: idrac_dell_controller_battery_health{status!="OK", cluster!="unassigned"}
+    for: 15m
     labels:
-      severity: critical
+      severity: warning
     annotations:
-      summary: "Drive slot issue on {{ $labels.instance }} ({{ $labels.name }})"
-      description: |
-        "Drive {{ $labels.name }} on {{ $labels.instance }} reported a fault (state 2).
-        {{ if $labels.hostname }}Host: {{ $labels.hostname }}{{ if $labels.model }}, Model: {{ $labels.model }}{{ end }}{{ if $labels.unique_id }}, ID: {{ $labels.unique_id }}{{ end }}{{ else }}Note: Limited system information available{{ end }}"
+      summary: "RAID controller battery {{ $labels.id }} is {{ $labels.status }}"
+      description: "Without a good battery the controller falls back to write-through and writes get slower."
+      hardware: *hardware
 
-  - alert: IPMIChassisCoolingFault
-    expr: |
-      (
-        ipmi_chassis_cooling_fault_state == 0
-      ) * on (instance) group_left(hostname, model, unique_id) idrac_system_machine_info_fixed
-      or
-      (
-        ipmi_chassis_cooling_fault_state == 0
-      )
-    for: 10m
+  - alert: PowerSupplyUnhealthy
+    expr: idrac_power_supply_health{status!="OK", cluster!="unassigned"}
+    for: 15m
+    labels:
+      severity: '{{ if eq $labels.status "Critical" }}critical{{ else }}warning{{ end }}'
+    annotations:
+      summary: "Power supply {{ $labels.id }} is {{ $labels.status }}"
+      hardware: *hardware
+
+  - alert: FanUnhealthy
+    expr: idrac_sensors_fan_health{status!="OK", cluster!="unassigned"}
+    for: 15m
+    labels:
+      severity: '{{ if eq $labels.status "Critical" }}critical{{ else }}warning{{ end }}'
+    annotations:
+      summary: "{{ $labels.name }} is {{ $labels.status }}"
+      hardware: *hardware
+
+# Sensor states from IPMI (ipmi-exporter), judged against the BMC's own
+# thresholds. This also covers what the dense Lenovo nodes don't expose over
+# Redfish: their PSUs and fans belong to the enclosure, and the XCC reports them
+# as IPMI sensors.
+- name: hardware.ipmi
+  rules:
+  - alert: PowerSupplySensorCritical
+    expr: ipmi_sensor_state{type="Power Supply", cluster!="unassigned"} == 2
+    for: 15m
     labels:
       severity: critical
     annotations:
-      summary: "Chassis cooling fault detected in {{ $labels.instance }}"
-      description: |
-        "Chassis cooling fault detected on {{ $labels.instance }}.
-        {{ if $labels.hostname }}Host: {{ $labels.hostname }}{{ if $labels.model }}, Model: {{ $labels.model }}{{ end }}{{ if $labels.unique_id }}, ID: {{ $labels.unique_id }}{{ end }}{{ else }}Note: Limited system information available{{ end }}"
+      summary: "Power supply sensor \"{{ $labels.name }}\" is critical"
+      description: >-
+        On Dell this is usually "PS Redundancy": the host, or its FX2 chassis,
+        is down to one power supply. On Lenovo it's an enclosure PSU.
+      hardware: *hardware
 
-  - alert: IPMI_CMOS_battery
-    expr: |
-      (
-        ipmi_sensor_state{type="Battery"} == 2
-      ) * on (instance) group_left(hostname, model, unique_id) idrac_system_machine_info_fixed
-      or
-      (
-        ipmi_sensor_state{type="Battery"} == 2
-      )
-    for: 10m
+  - alert: CMOSBatteryFailed
+    expr: ipmi_sensor_state{type="Battery", cluster!="unassigned"} == 2
+    for: 15m
+    labels:
+      severity: warning
+    annotations:
+      summary: "CMOS battery failed ({{ $labels.name }})"
+      description: "The host will lose its BIOS settings and clock if it loses power."
+      hardware: *hardware
+
+  - alert: TemperatureWarning
+    expr: ipmi_temperature_state{cluster!="unassigned"} == 1
+    for: 15m
+    labels:
+      severity: warning
+    annotations:
+      summary: "{{ $labels.name }} is above its warning threshold"
+      description: "{{ $labels.name }} is at {{ with query (printf \"ipmi_temperature_celsius{instance='%s',id='%s'}\" $labels.instance $labels.id) }}{{ with first . }}{{ .Value }}{{ end }}{{ end }}°C."
+      hardware: *hardware
+
+  - alert: TemperatureCritical
+    expr: ipmi_temperature_state{cluster!="unassigned"} == 2
+    for: 5m
     labels:
       severity: critical
     annotations:
-      summary: "CMOS battery failure {{ $labels.instance }}"
-      description: |
-        "CMOS battery failure {{ $labels.instance }}.
-        {{ if $labels.hostname }}Host: {{ $labels.hostname }}{{ if $labels.model }}, Model: {{ $labels.model }}{{ end }}{{ if $labels.unique_id }}, ID: {{ $labels.unique_id }}{{ end }}{{ else }}Note: Limited system information available{{ end }}"
+      summary: "{{ $labels.name }} is above its critical threshold"
+      description: "{{ $labels.name }} is at {{ with query (printf \"ipmi_temperature_celsius{instance='%s',id='%s'}\" $labels.instance $labels.id) }}{{ with first . }}{{ .Value }}{{ end }}{{ end }}°C."
+      hardware: *hardware
 
-  - alert: IPMIScrapeFailed
-    expr: |
-      (
-        ipmi_up{collector="ipmi"} == 0
-      ) * on (instance) group_left(hostname, model, unique_id) idrac_system_machine_info_fixed
-      or
-      (
-        ipmi_up{collector="ipmi"} == 0
-      )
-    for: 10m
+  - alert: VoltageCritical
+    expr: ipmi_voltage_state{cluster!="unassigned"} == 2 or ipmi_sensor_state{type="Voltage", cluster!="unassigned"} == 2
+    for: 15m
     labels:
       severity: critical
     annotations:
-      summary: "IPMI Scrape failed for {{ $labels.instance }}"
-      description: |
-        "IPMI Scrape failed for {{ $labels.instance }}.
-        {{ if $labels.hostname }}Host: {{ $labels.hostname }}{{ if $labels.model }}, Model: {{ $labels.model }}{{ end }}{{ if $labels.unique_id }}, ID: {{ $labels.unique_id }}{{ end }}{{ else }}Note: Limited system information available{{ end }}"
+      summary: "Voltage sensor \"{{ $labels.name }}\" is critical"
+      hardware: *hardware
+
+  - alert: FanSpeedCritical
+    expr: ipmi_fan_speed_state{cluster!="unassigned"} == 2
+    for: 15m
+    labels:
+      severity: critical
+    annotations:
+      summary: "{{ $labels.name }} speed is critical"
+      hardware: *hardware
+
+  - alert: ChassisCoolingFault
+    # ipmi-exporter reports this as 1 for no fault, 0 for fault.
+    expr: ipmi_chassis_cooling_fault_state{cluster!="unassigned"} == 0
+    for: 15m
+    labels:
+      severity: critical
+    annotations:
+      summary: "Chassis cooling fault"
+      hardware: *hardware
 
 - name: esi.blackbox.alerts
   rules:

@@ -7,3 +7,15 @@ datasources:
     isDefault: true
     jsonData:
       timeInterval: "60s"
+
+  # Lets Grafana's Alerting pages show alert groups and create or expire
+  # silences. Grafana fills in the silence's creator with your user name, but
+  # it's editable, so it's a convenience rather than an audit trail.
+  # Alertmanager's config is read-only here; it lives in git.
+  - name: Alertmanager
+    type: alertmanager
+    access: proxy
+    url: "http://alertmanager.moc-monitoring.svc:9093"
+    jsonData:
+      implementation: prometheus
+      handleGrafanaManagedAlerts: false

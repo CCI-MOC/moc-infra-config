@@ -4,6 +4,11 @@ metadata:
   name: prometheus
 spec:
   replicas: 1
+  # The pod mounts a ReadWriteOnce volume and Prometheus locks its data dir,
+  # so the old pod has to stop before the new one starts.
+  strategy:
+    type: Recreate
+    rollingUpdate: null  # clears the live RollingUpdate defaults on apply
   selector:
     matchLabels:
       app: prometheus
@@ -29,15 +34,8 @@ spec:
             subPath: rules.yaml
           - name: prometheus-storage
             mountPath: /prometheus
-          - name: idrac-targets
-            mountPath: /etc/prometheus/file_sd/idrac_targets.yaml
-            subPath: idrac_targets.yaml
-          - name: cmc-targets
-            mountPath: /etc/prometheus/file_sd/cmc_targets.yaml
-            subPath: cmc_targets.yaml
-          - name: lenovo-targets
-            mountPath: /etc/prometheus/file_sd/lenovo_targets.yaml
-            subPath: lenovo_targets.yaml
+          - name: bmc-targets
+            mountPath: /etc/prometheus/targets
       volumes:
         - name: config-volume
           configMap:
@@ -45,15 +43,9 @@ spec:
         - name: rules-volume
           configMap:
             name: prometheus-rules
-        - name: idrac-targets
+        - name: bmc-targets
           configMap:
-            name: idrac-targets
-        - name: cmc-targets
-          configMap:
-            name: cmc-targets
-        - name: lenovo-targets
-          configMap:
-            name: lenovo-targets
+            name: bmc-targets
         - name: prometheus-storage
           persistentVolumeClaim:
             claimName: prometheus-pvc
