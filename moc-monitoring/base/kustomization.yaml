@@ -9,3 +9,4 @@ resources:
 - ipmi-exporter
 - snmp-exporter
 - alert-manager
+- grafana

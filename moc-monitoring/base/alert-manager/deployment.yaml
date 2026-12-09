@@ -4,6 +4,11 @@ metadata:
   name: alertmanager
 spec:
   replicas: 1
+  # The pod mounts a ReadWriteOnce volume, so the old pod has to stop before
+  # the new one starts.
+  strategy:
+    type: Recreate
+    rollingUpdate: null  # clears the live RollingUpdate defaults on apply
   template:
     spec:
       containers:
