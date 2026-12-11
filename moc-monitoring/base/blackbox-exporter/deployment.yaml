@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: blackbox-exporter
-          image: quay.io/prometheus/blackbox-exporter:latest
+          image: quay.io/prometheus/blackbox-exporter:v0.29.1
           args:
             - "--config.file=/config/blackbox.yml"
           ports:
