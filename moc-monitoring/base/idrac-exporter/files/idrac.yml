@@ -1,14 +1,22 @@
 address: 0.0.0.0
 port: 9348
 timeout: 20
+# The login for every BMC comes from CONFIG_DEFAULT_USERNAME and
+# CONFIG_DEFAULT_PASSWORD (the idrac-credentials secret), so no hosts here.
 metrics:
-  system: true
-  sensors: true
-  power: true
-  events: true
-  storage: true
-  memory: true
-  network: true
-events:
-  severity: ok  # CONFIG_EVENTS_SEVERITY=warning
-  maxage: 90d         # CONFIG_EVENTS_MAXAGE=7d
+  system:
+    enabled: true
+  sensors:
+    enabled: true
+  power:
+    enabled: true
+  events:
+    enabled: true
+    severity: ok
+    maxage: 90d
+  storage:
+    enabled: true
+  memory:
+    enabled: true
+  network:
+    enabled: true

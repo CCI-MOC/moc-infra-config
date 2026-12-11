@@ -16,7 +16,7 @@ spec:
     spec:
       containers:
         - name: idrac-exporter
-          image: ghcr.io/naved001/idrac_exporter:v2.0.1
+          image: ghcr.io/mrlhansen/idrac_exporter:3.1.0
           ports:
             - containerPort: 9348
           volumeMounts:
