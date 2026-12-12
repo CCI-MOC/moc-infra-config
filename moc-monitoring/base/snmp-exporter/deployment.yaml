@@ -38,7 +38,7 @@ spec:
                   name: ipmi-snmp-community
                   key: community
         - name: snmp-config-generator
-          image: ghcr.io/ocp-on-nerc/snmp-config-generator:latest
+          image: ghcr.io/ocp-on-nerc/snmp-config-generator:sha-63e46cf
           command:
             - sh
             - -c
@@ -49,7 +49,7 @@ spec:
               mountPath: /config-output
       containers:
         - name: snmp-exporter
-          image: quay.io/prometheus/snmp-exporter:latest
+          image: quay.io/prometheus/snmp-exporter:v0.31.0
           args:
             - "--config.file=/config/snmp.yml"
           ports:
