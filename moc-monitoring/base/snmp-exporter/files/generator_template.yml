@@ -1,137 +1,248 @@
 auths:
-  public_v1:
-    version: 1
-    community: "{{ .Env.IPMI_SNMP_COMMUNITY }}"
-  public_v2:
-    version: 2
-    community: "{{ .Env.IPMI_SNMP_COMMUNITY }}"
+  # One SNMPv3 user on every BMC: the read-only monitoring account, with its
+  # password as both the auth and the privacy key (iDRAC allows nothing else).
+  bmc_v3:
+    version: 3
+    security_level: authPriv
+    username: ${SNMP_USER}
+    password: ${SNMP_PASSWORD}
+    auth_protocol: SHA
+    priv_protocol: AES
+    priv_password: ${SNMP_PASSWORD}
 
 modules:
-  system:
+  dell_health:
     walk:
-      - SNMPv2-MIB::system
-      - SNMPv2-MIB::snmp
-  layer3:
-    walk:
-      - TCP-MIB::tcp
-      - UDP-MIB::udp
-      - IP-MIB::ipv4InterfaceTable
-  layer2:
-    walk:
-      - IF-MIB::ifTable
-      - IF-MIB::ifXTable
+      - IDRAC-MIB-SMIv2::globalSystemStatus
+      - IDRAC-MIB-SMIv2::globalStorageStatus
+      - IDRAC-MIB-SMIv2::systemStatePowerSupplyStatusCombined
+      - IDRAC-MIB-SMIv2::systemStateVoltageStatusCombined
+      - IDRAC-MIB-SMIv2::systemStateAmperageStatusCombined
+      - IDRAC-MIB-SMIv2::systemStateCoolingDeviceStatusCombined
+      - IDRAC-MIB-SMIv2::systemStateTemperatureStatusCombined
+      - IDRAC-MIB-SMIv2::systemStateMemoryDeviceStatusCombined
+      - IDRAC-MIB-SMIv2::systemStateChassisIntrusionStatusCombined
+      - IDRAC-MIB-SMIv2::systemStatePowerUnitStatusCombined
+      - IDRAC-MIB-SMIv2::systemStateCoolingUnitStatusCombined
+      - IDRAC-MIB-SMIv2::systemStateProcessorDeviceStatusCombined
+      - IDRAC-MIB-SMIv2::systemStateBatteryStatusCombined
+      - IDRAC-MIB-SMIv2::systemStateSDCardUnitStatusCombined
+      - IDRAC-MIB-SMIv2::systemStateSDCardDeviceStatusCombined
+      - IDRAC-MIB-SMIv2::systemStateIDSDMCardUnitStatusCombined
+      - IDRAC-MIB-SMIv2::systemStateIDSDMCardDeviceStatusCombined
+      - IDRAC-MIB-SMIv2::systemStateTemperatureStatisticsStatusCombined
+      - IDRAC-MIB-SMIv2::systemBatteryStatus
+      - IDRAC-MIB-SMIv2::systemBatteryReading
+      - IDRAC-MIB-SMIv2::powerSupplyStatus
+      - IDRAC-MIB-SMIv2::powerSupplyOutputWatts
+      - IDRAC-MIB-SMIv2::powerSupplyCurrentInputVoltage
+      - IDRAC-MIB-SMIv2::powerUnitRedundancyStatus
+      - IDRAC-MIB-SMIv2::powerUnitStatus
+      - IDRAC-MIB-SMIv2::voltageProbeStatus
+      - IDRAC-MIB-SMIv2::voltageProbeReading
+      - IDRAC-MIB-SMIv2::voltageProbeDiscreteReading
+      - IDRAC-MIB-SMIv2::amperageProbeStatus
+      - IDRAC-MIB-SMIv2::amperageProbeReading
+      - IDRAC-MIB-SMIv2::coolingDeviceStatus
+      - IDRAC-MIB-SMIv2::coolingDeviceReading
+      - IDRAC-MIB-SMIv2::temperatureProbeStatus
+      - IDRAC-MIB-SMIv2::temperatureProbeReading
+      - IDRAC-MIB-SMIv2::processorDeviceStatus
+      - IDRAC-MIB-SMIv2::memoryDeviceStatus
+      - IDRAC-MIB-SMIv2::intrusionStatus
+      - IDRAC-MIB-SMIv2::networkDeviceStatus
+      - IDRAC-MIB-SMIv2::networkDeviceConnectionStatus
+      - IDRAC-MIB-SMIv2::controllerComponentStatus
+      - IDRAC-MIB-SMIv2::controllerRollUpStatus
+      - IDRAC-MIB-SMIv2::physicalDiskState
+      - IDRAC-MIB-SMIv2::physicalDiskComponentStatus
+      - IDRAC-MIB-SMIv2::physicalDiskSmartAlertIndication
+      - IDRAC-MIB-SMIv2::physicalDiskRemainingRatedWriteEndurance
+      - IDRAC-MIB-SMIv2::virtualDiskState
+      - IDRAC-MIB-SMIv2::virtualDiskComponentStatus
+      - IDRAC-MIB-SMIv2::virtualDiskOperationalState
+      - IDRAC-MIB-SMIv2::virtualDiskProgress
+      - IDRAC-MIB-SMIv2::virtualDiskRemainingRedundancy
+      - IDRAC-MIB-SMIv2::virtualDiskLayout
+      - IDRAC-MIB-SMIv2::batteryState
+      - IDRAC-MIB-SMIv2::batteryComponentStatus
     lookups:
-      - source_indexes:
-          - ifIndex
-        lookup: ifAlias
-      - source_indexes:
-          - ifIndex
-        lookup: IF-MIB::ifDescr
-      - source_indexes:
-          - ifIndex
-        lookup: IF-MIB::ifName
+      - source_indexes: [systemBatteryChassisIndex, systemBatteryIndex]
+        lookup: IDRAC-MIB-SMIv2::systemBatteryLocationName
+        drop_source_indexes: true
+      - source_indexes: [powerSupplychassisIndex, powerSupplyIndex]
+        lookup: IDRAC-MIB-SMIv2::powerSupplyLocationName
+        drop_source_indexes: true
+      - source_indexes: [powerUnitchassisIndex, powerUnitIndex]
+        lookup: IDRAC-MIB-SMIv2::powerUnitName
+        drop_source_indexes: true
+      - source_indexes: [voltageProbechassisIndex, voltageProbeIndex]
+        lookup: IDRAC-MIB-SMIv2::voltageProbeLocationName
+        drop_source_indexes: true
+      - source_indexes: [amperageProbechassisIndex, amperageProbeIndex]
+        lookup: IDRAC-MIB-SMIv2::amperageProbeLocationName
+        drop_source_indexes: true
+      - source_indexes: [coolingDevicechassisIndex, coolingDeviceIndex]
+        lookup: IDRAC-MIB-SMIv2::coolingDeviceLocationName
+        drop_source_indexes: true
+      - source_indexes: [temperatureProbechassisIndex, temperatureProbeIndex]
+        lookup: IDRAC-MIB-SMIv2::temperatureProbeLocationName
+        drop_source_indexes: true
+      - source_indexes: [processorDevicechassisIndex, processorDeviceIndex]
+        lookup: IDRAC-MIB-SMIv2::processorDeviceFQDD
+        drop_source_indexes: true
+      - source_indexes: [memoryDevicechassisIndex, memoryDeviceIndex]
+        lookup: IDRAC-MIB-SMIv2::memoryDeviceLocationName
+        drop_source_indexes: true
+      - source_indexes: [intrusionchassisIndex, intrusionIndex]
+        lookup: IDRAC-MIB-SMIv2::intrusionLocationName
+        drop_source_indexes: true
+      - source_indexes: [networkDeviceChassisIndex, networkDeviceIndex]
+        lookup: IDRAC-MIB-SMIv2::networkDeviceFQDD
+        drop_source_indexes: true
+      - source_indexes: [controllerNumber]
+        lookup: IDRAC-MIB-SMIv2::controllerDisplayName
+        drop_source_indexes: true
+      - source_indexes: [physicalDiskNumber]
+        lookup: IDRAC-MIB-SMIv2::physicalDiskDisplayName
+        drop_source_indexes: true
+      - source_indexes: [virtualDiskNumber]
+        lookup: IDRAC-MIB-SMIv2::virtualDiskDisplayName
+        drop_source_indexes: true
+      - source_indexes: [batteryNumber]
+        lookup: IDRAC-MIB-SMIv2::batteryDisplayName
+        drop_source_indexes: true
     overrides:
-      ifAlias:
-        ignore: true
-      ifDescr:
-        ignore: true
-      ifName:
-        ignore: true
-      ifType:
-        type: EnumAsInfo
-  idrac:
+      systemBatteryLocationName:
+        type: DisplayString
+      powerSupplyLocationName:
+        type: DisplayString
+      powerUnitName:
+        type: DisplayString
+      voltageProbeLocationName:
+        type: DisplayString
+      amperageProbeLocationName:
+        type: DisplayString
+      coolingDeviceLocationName:
+        type: DisplayString
+      temperatureProbeLocationName:
+        type: DisplayString
+      processorDeviceFQDD:
+        type: DisplayString
+      memoryDeviceLocationName:
+        type: DisplayString
+      intrusionLocationName:
+        type: DisplayString
+      networkDeviceFQDD:
+        type: DisplayString
+      controllerDisplayName:
+        type: DisplayString
+      physicalDiskDisplayName:
+        type: DisplayString
+      virtualDiskDisplayName:
+        type: DisplayString
+      batteryDisplayName:
+        type: DisplayString
+  xcc_health:
     walk:
-    - IDRAC-MIB-SMIv2::systemInfoGroup
-    - IDRAC-MIB-SMIv2::statusGroup
-    - IDRAC-MIB-SMIv2::chassisInformationTable
-    - IDRAC-MIB-SMIv2::systemBIOSTable
-    - IDRAC-MIB-SMIv2::firmwareTable
-    - IDRAC-MIB-SMIv2::powerUnitTable
-    - IDRAC-MIB-SMIv2::powerSupplyTable
-    - IDRAC-MIB-SMIv2::voltageProbeTable
-    - IDRAC-MIB-SMIv2::amperageProbeTable
-    - IDRAC-MIB-SMIv2::powerUsageTable
-    - IDRAC-MIB-SMIv2::coolingDeviceTable
-    - IDRAC-MIB-SMIv2::temperatureProbeTable
+      - LENOVO-XCC-MIB::systemHealthStat
+      - LENOVO-XCC-MIB::tempHealthStatus
+      - LENOVO-XCC-MIB::tempReading
+      - LENOVO-XCC-MIB::voltHealthStatus
+      - LENOVO-XCC-MIB::voltReading
+      - LENOVO-XCC-MIB::fanHealthStatus
+      - LENOVO-XCC-MIB::fanSpeed
+      - LENOVO-XCC-MIB::cpuVpdHealthStatus
+      - LENOVO-XCC-MIB::memoryHealthStatus
+      - LENOVO-XCC-MIB::powerHealthStatus
+      - LENOVO-XCC-MIB::diskHealthStatus
+      - LENOVO-XCC-MIB::raidCtrlBatBCKStatus
+      - LENOVO-XCC-MIB::raidCtrlCacheMdlStatus
+      - LENOVO-XCC-MIB::raidDriveState
+      - LENOVO-XCC-MIB::raidDriveHealthStataus
+      - LENOVO-XCC-MIB::raidDriveRemainingLife
+      - LENOVO-XCC-MIB::raidDrivePredFailCnt
+      - LENOVO-XCC-MIB::raidDriveMediaErrCnt
+      - LENOVO-XCC-MIB::raidVolumeStatus
+      - LENOVO-XCC-MIB::systemHealthSummarySeverity
     lookups:
-    - source_indexes:
-      - coolingDevicechassisIndex
-      - coolingDeviceIndex
-      lookup: IDRAC-MIB-SMIv2::coolingDeviceStateCapabilities
-    - source_indexes:
-      - coolingDevicechassisIndex
-      - coolingDeviceIndex
-      lookup: IDRAC-MIB-SMIv2::coolingDeviceLocationName
-    - source_indexes:
-      - amperageProbechassisIndex
-      - amperageProbeIndex
-      lookup: IDRAC-MIB-SMIv2::amperageProbeStateCapabilities
-    - source_indexes:
-      - amperageProbechassisIndex
-      - amperageProbeIndex
-      lookup: IDRAC-MIB-SMIv2::amperageProbeLocationName
-    - source_indexes:
-      - powerUsageChassisIndex
-      - powerUsageIndex
-      lookup: IDRAC-MIB-SMIv2::powerUsagePeakAmpsStartDateName
-    - source_indexes:
-      - powerUsageChassisIndex
-      - powerUsageIndex
-      lookup: IDRAC-MIB-SMIv2::powerUsagePeakWattsStartDateName
-    - source_indexes:
-      - powerUsageChassisIndex
-      - powerUsageIndex
-      lookup: IDRAC-MIB-SMIv2::powerUsageCumulativeWattageStartDateName
-    - source_indexes:
-      - temperatureProbechassisIndex
-      - temperatureProbeIndex
-      lookup: temperatureProbeLocationName
+      - source_indexes: [tempIndex]
+        lookup: LENOVO-XCC-MIB::tempDescr
+        drop_source_indexes: true
+      - source_indexes: [voltIndex]
+        lookup: LENOVO-XCC-MIB::voltDescr
+        drop_source_indexes: true
+      - source_indexes: [fanIndex]
+        lookup: LENOVO-XCC-MIB::fanDescr
+        drop_source_indexes: true
+      - source_indexes: [cpuVpdIndex]
+        lookup: LENOVO-XCC-MIB::cpuVpdDescription
+        drop_source_indexes: true
+      - source_indexes: [memoryVpdIndex]
+        lookup: LENOVO-XCC-MIB::memoryVpdDescription
+        drop_source_indexes: true
+      - source_indexes: [powerIndex]
+        lookup: LENOVO-XCC-MIB::powerFruName
+        drop_source_indexes: true
+      - source_indexes: [diskIndex]
+        lookup: LENOVO-XCC-MIB::diskFruName
+        drop_source_indexes: true
+      - source_indexes: [raidCtrlIndex]
+        lookup: LENOVO-XCC-MIB::raidCtrlName
+        drop_source_indexes: true
+      - source_indexes: [raidDriveIndex]
+        lookup: LENOVO-XCC-MIB::raidDriveName
+        drop_source_indexes: true
+      - source_indexes: [raidVolumeIndex]
+        lookup: LENOVO-XCC-MIB::raidVolumeName
+        drop_source_indexes: true
+      - source_indexes: [systemHealthSummaryIndex]
+        lookup: LENOVO-XCC-MIB::systemHealthSummaryDescription
+        drop_source_indexes: true
     overrides:
-      IDRAC-MIB-SMIv2::coolingDeviceStateCapabilities:
-        ignore: true
-      IDRAC-MIB-SMIv2::coolingDeviceStateSettings:
-        type: EnumAsInfo
-      IDRAC-MIB-SMIv2::coolingDeviceStatus:
-        type: EnumAsInfo
-      IDRAC-MIB-SMIv2::coolingDeviceType:
-        type: EnumAsInfo
-      IDRAC-MIB-SMIv2::coolingDeviceLocationName:
-        ignore: true
-      IDRAC-MIB-SMIv2::amperageProbeLocationName:
-        ignore: true
-      IDRAC-MIB-SMIv2::amperageProbeStateCapabilities:
-        ignore: true
-      IDRAC-MIB-SMIv2::amperageProbeStateSettings:
-        type: EnumAsInfo
-      IDRAC-MIB-SMIv2::amperageProbeStatus:
-        type: EnumAsInfo
-      IDRAC-MIB-SMIv2::amperageProbeType:
-        type: EnumAsInfo
-      IDRAC-MIB-SMIv2::temperatureProbeType:
-        type: EnumAsInfo
-      IDRAC-MIB-SMIv2::temperatureProbeLocationName:
-        ignore: true
-      IDRAC-MIB-SMIv2::powerUsagePeakAmpsStartDateName:
-        ignore: true
-      IDRAC-MIB-SMIv2::powerUsagePeakWattsStartDateName:
-        ignore: true
-      IDRAC-MIB-SMIv2::powerUsageCumulativeWattageStartDateName:
-        ignore: true
-      IDRAC-MIB-SMIv2::globalSystemStatus:
-        type: EnumAsInfo
-      IDRAC-MIB-SMIv2::systemLCDStatus:
-        type: EnumAsInfo
-      IDRAC-MIB-SMIv2::globalStorageStatus:
-        type: EnumAsInfo
-      IDRAC-MIB-SMIv2::chassisStatus:
-        type: EnumAsInfo
-      IDRAC-MIB-SMIv2::powerSupplyStatus:
-        type: EnumAsInfo
-      IDRAC-MIB-SMIv2::temperatureProbeStatus:
-        type: EnumAsInfo
-      IDRAC-MIB-SMIv2::powerUnitStatus:
-        type: EnumAsInfo
-      IDRAC-MIB-SMIv2::powerUsageStatus:
-        type: EnumAsInfo
-      IDRAC-MIB-SMIv2::firmwareStatus:
-        type: EnumAsInfo
+      tempHealthStatus:
+        type: DisplayString
+      voltHealthStatus:
+        type: DisplayString
+      fanHealthStatus:
+        type: DisplayString
+      cpuVpdHealthStatus:
+        type: DisplayString
+      memoryHealthStatus:
+        type: DisplayString
+      powerHealthStatus:
+        type: DisplayString
+      diskHealthStatus:
+        type: DisplayString
+      raidCtrlBatBCKStatus:
+        type: DisplayString
+      raidCtrlCacheMdlStatus:
+        type: DisplayString
+      raidDriveState:
+        type: DisplayString
+      raidDriveHealthStataus:
+        type: DisplayString
+      raidVolumeStatus:
+        type: DisplayString
+      systemHealthSummarySeverity:
+        type: DisplayString
+      systemHealthSummaryDescription:
+        type: DisplayString
+      # The XCC MIB returns readings as text ("29", "12.152", " 52% of maximum").
+      # Turn them into numbers; non-numeric text such as "offline" produces no sample.
+      tempReading:
+        regex_extracts:
+          '':
+            - regex: '^\s*(-?[0-9]+(\.[0-9]+)?)'
+              value: '$1'
+      voltReading:
+        regex_extracts:
+          '':
+            - regex: '^\s*(-?[0-9]+(\.[0-9]+)?)'
+              value: '$1'
+      fanSpeed:
+        type: DisplayString
+        regex_extracts:
+          Percent:
+            - regex: '^\s*([0-9]+)% of maximum'
+              value: '$1'

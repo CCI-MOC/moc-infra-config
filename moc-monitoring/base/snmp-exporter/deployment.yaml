@@ -19,39 +19,39 @@ spec:
           configMap:
             name: snmp-generator-config-template
       initContainers:
-        - name: insert-secret
-          image: docker.io/gomplate/gomplate:v4.3.0-alpine
+        - name: snmp-config-generator
+          image: ghcr.io/ocp-on-nerc/snmp-config-generator:sha-dc32d47
+          command:
+            - sh
+            - -c
+            - |
+              generator generate -m /mibs -g /config-template/generator_template.yml -o /config/snmp.yml
           volumeMounts:
             - name: config-storage
               mountPath: /config
             - name: snmp-generator-config-template
               mountPath: /config-template
-          command:
-            - sh
-            - -c
-            - |
-              gomplate -f /config-template/generator_template.yml -o /config/generator.yml
-          env:
-            - name: IPMI_SNMP_COMMUNITY
-              valueFrom:
-                secretKeyRef:
-                  name: ipmi-snmp-community
-                  key: community
-        - name: snmp-config-generator
-          image: ghcr.io/ocp-on-nerc/snmp-config-generator:sha-63e46cf
-          command:
-            - sh
-            - -c
-            - |
-              generator generate -m /mibs -g /config-output/generator.yml -o /config-output/snmp.yml
-          volumeMounts:
-            - name: config-storage
-              mountPath: /config-output
       containers:
         - name: snmp-exporter
           image: quay.io/prometheus/snmp-exporter:v0.31.0
+          # The SNMPv3 credentials in snmp.yml are ${SNMP_USER} and
+          # ${SNMP_PASSWORD}, filled in from the environment: the same
+          # read-only monitoring account the other BMC exporters use, whose
+          # password is both the SNMPv3 auth and privacy key.
           args:
             - "--config.file=/config/snmp.yml"
+            - "--config.expand-environment-variables"
+          env:
+            - name: SNMP_USER
+              valueFrom:
+                secretKeyRef:
+                  name: idrac-credentials
+                  key: username
+            - name: SNMP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: idrac-credentials
+                  key: password
           ports:
             - containerPort: 9116
           volumeMounts:
