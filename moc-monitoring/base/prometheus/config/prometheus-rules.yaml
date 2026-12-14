@@ -6,6 +6,10 @@
 # BMCs). That hardware is still scraped and shows in the dashboard's
 # "Unassigned hardware" row, but it never notifies.
 #
+# The hardware alerts have keep_firing_for: 10m. Old BMCs, iDRAC8 most of
+# all, miss the odd scrape; without it every miss would resolve the alert and
+# send a resolve and a new firing message.
+#
 # The `hardware` annotation looks up the model and service tag/serial, which is
 # what a support case needs. It's a template query rather than a join in the
 # expression so the expressions stay readable and still fire when the Redfish
@@ -80,6 +84,7 @@ groups:
   - alert: HostHealthCritical
     expr: idrac_system_health{status="Critical", cluster!="unassigned"}
     for: 15m
+    keep_firing_for: 10m
     labels:
       severity: critical
     annotations:
@@ -92,6 +97,7 @@ groups:
   - alert: MemoryModuleUnhealthy
     expr: idrac_memory_module_health{status!="OK", cluster!="unassigned"}
     for: 15m
+    keep_firing_for: 10m
     labels:
       severity: '{{ if eq $labels.status "Critical" }}critical{{ else }}warning{{ end }}'
     annotations:
@@ -101,6 +107,7 @@ groups:
   - alert: DriveUnhealthy
     expr: idrac_storage_drive_health{status!="OK", cluster!="unassigned"}
     for: 15m
+    keep_firing_for: 10m
     labels:
       severity: '{{ if eq $labels.status "Critical" }}critical{{ else }}warning{{ end }}'
     annotations:
@@ -110,6 +117,7 @@ groups:
   - alert: StorageVolumeUnhealthy
     expr: idrac_storage_volume_health{status!="OK", cluster!="unassigned"}
     for: 15m
+    keep_firing_for: 10m
     labels:
       severity: '{{ if eq $labels.status "Critical" }}critical{{ else }}warning{{ end }}'
     annotations:
@@ -120,6 +128,7 @@ groups:
   - alert: StorageControllerUnhealthy
     expr: idrac_storage_health{status!="OK", cluster!="unassigned"}
     for: 15m
+    keep_firing_for: 10m
     labels:
       severity: '{{ if eq $labels.status "Critical" }}critical{{ else }}warning{{ end }}'
     annotations:
@@ -129,6 +138,7 @@ groups:
   - alert: ControllerBatteryUnhealthy
     expr: idrac_dell_controller_battery_health{status!="OK", cluster!="unassigned"}
     for: 15m
+    keep_firing_for: 10m
     labels:
       severity: warning
     annotations:
@@ -139,6 +149,7 @@ groups:
   - alert: PowerSupplyUnhealthy
     expr: idrac_power_supply_health{status!="OK", cluster!="unassigned"}
     for: 15m
+    keep_firing_for: 10m
     labels:
       severity: '{{ if eq $labels.status "Critical" }}critical{{ else }}warning{{ end }}'
     annotations:
@@ -148,6 +159,7 @@ groups:
   - alert: FanUnhealthy
     expr: idrac_sensors_fan_health{status!="OK", cluster!="unassigned"}
     for: 15m
+    keep_firing_for: 10m
     labels:
       severity: '{{ if eq $labels.status "Critical" }}critical{{ else }}warning{{ end }}'
     annotations:
@@ -163,6 +175,7 @@ groups:
   - alert: PowerSupplySensorCritical
     expr: ipmi_sensor_state{type="Power Supply", cluster!="unassigned"} == 2
     for: 15m
+    keep_firing_for: 10m
     labels:
       severity: critical
     annotations:
@@ -175,6 +188,7 @@ groups:
   - alert: CMOSBatteryFailed
     expr: ipmi_sensor_state{type="Battery", cluster!="unassigned"} == 2
     for: 15m
+    keep_firing_for: 10m
     labels:
       severity: warning
     annotations:
@@ -185,6 +199,7 @@ groups:
   - alert: TemperatureWarning
     expr: ipmi_temperature_state{cluster!="unassigned"} == 1
     for: 15m
+    keep_firing_for: 10m
     labels:
       severity: warning
     annotations:
@@ -195,6 +210,7 @@ groups:
   - alert: TemperatureCritical
     expr: ipmi_temperature_state{cluster!="unassigned"} == 2
     for: 5m
+    keep_firing_for: 10m
     labels:
       severity: critical
     annotations:
@@ -205,6 +221,7 @@ groups:
   - alert: VoltageCritical
     expr: ipmi_voltage_state{cluster!="unassigned"} == 2 or ipmi_sensor_state{type="Voltage", cluster!="unassigned"} == 2
     for: 15m
+    keep_firing_for: 10m
     labels:
       severity: critical
     annotations:
@@ -214,6 +231,7 @@ groups:
   - alert: FanSpeedCritical
     expr: ipmi_fan_speed_state{cluster!="unassigned"} == 2
     for: 15m
+    keep_firing_for: 10m
     labels:
       severity: critical
     annotations:
@@ -224,6 +242,7 @@ groups:
     # ipmi-exporter reports this as 1 for no fault, 0 for fault.
     expr: ipmi_chassis_cooling_fault_state{cluster!="unassigned"} == 0
     for: 15m
+    keep_firing_for: 10m
     labels:
       severity: critical
     annotations:
