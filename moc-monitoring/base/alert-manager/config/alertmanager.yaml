@@ -11,18 +11,18 @@ route:
   repeat_interval: 12h
 
 inhibit_rules:
-# An unreachable BMC fails its Redfish and IPMI scrapes too; only say it's
+# An unreachable BMC fails its Redfish and SNMP scrapes too; only say it's
 # unreachable.
 - source_matchers:
   - alertname="BMCUnreachable"
   target_matchers:
-  - alertname=~"BMCRedfishScrapeFailing|BMCIPMIScrapeFailing"
+  - alertname=~"BMCRedfishScrapeFailing|BMCSNMPScrapeFailing"
   equal: ['instance']
 - source_matchers:
   - alertname="TemperatureCritical"
   target_matchers:
   - alertname="TemperatureWarning"
-  equal: ['instance', 'id']
+  equal: ['instance', 'name']
 
 receivers:
 - name: 'slack-alert-notifications'

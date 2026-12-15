@@ -24,6 +24,148 @@ groups:
       or
       label_replace(idrac_system_machine_info{manufacturer!="Dell Inc."}, "unique_id", "$1", "serial", "(.*)")
 
+# SNMP (snmp-exporter) reports health differently per vendor: Dell uses the
+# iDRAC MIB's status codes, Lenovo uses strings. These rules turn both into one
+# series per component, on the same scale as the Redfish *_health metrics:
+# 0 OK, 1 Warning, 2 Critical. Components a BMC calls "unknown" or "other" (empty
+# slots, sensors it can't read) are left out. Alerts and the dashboard use this.
+#
+# Dell status codes: 3 ok, 4 nonCritical, 5 critical, 6 nonRecoverable. Dell
+# redundancy codes: 3 full, 4 degraded, 5 lost; 6 (not redundant by design) and
+# 7 (offline) are left out.
+# Lenovo health strings: "Normal" is OK and "Unknown" (empty fan slots and the
+# like) is left out. Anything else counts as Critical unless it reads like a
+# warning. "Active fault" is the XCC's list of active faults, with the message
+# as the name: it covers what the node's own tables don't, such as the
+# enclosure's PSUs and fans on the dense nodes.
+- name: bmc.snmp.recording
+  rules:
+  - record: snmp:component_health
+    expr: |
+      max without (systemBatteryLocationName) (label_replace(clamp_max(systemBatteryStatus >= 3, 5) - 3, "name", "$1", "systemBatteryLocationName", "(.*)"))
+    labels:
+      component: Battery
+  - record: snmp:component_health
+    expr: |
+      max without (powerSupplyLocationName) (label_replace(clamp_max(powerSupplyStatus >= 3, 5) - 3, "name", "$1", "powerSupplyLocationName", "(.*)"))
+      or
+      max without (powerHealthStatus, powerFruName) (label_replace(
+          0 * powerHealthStatus{powerHealthStatus="Normal"}
+        or powerHealthStatus{powerHealthStatus=~"(?i)warning|non-?critical"}
+        or 2 * powerHealthStatus{powerHealthStatus!~"(?i)normal|unknown|warning|non-?critical|"},
+        "name", "$1", "powerFruName", "(.*)"))
+    labels:
+      component: Power supply
+  - record: snmp:component_health
+    expr: |
+      max without (voltageProbeLocationName) (label_replace(clamp_max(voltageProbeStatus >= 3, 5) - 3, "name", "$1", "voltageProbeLocationName", "(.*)"))
+      or
+      max without (voltHealthStatus, voltDescr) (label_replace(
+          0 * voltHealthStatus{voltHealthStatus="Normal"}
+        or voltHealthStatus{voltHealthStatus=~"(?i)warning|non-?critical"}
+        or 2 * voltHealthStatus{voltHealthStatus!~"(?i)normal|unknown|warning|non-?critical|"},
+        "name", "$1", "voltDescr", "(.*)"))
+    labels:
+      component: Voltage
+  - record: snmp:component_health
+    expr: |
+      max without (amperageProbeLocationName) (label_replace(clamp_max(amperageProbeStatus >= 3, 5) - 3, "name", "$1", "amperageProbeLocationName", "(.*)"))
+    labels:
+      component: Current
+  - record: snmp:component_health
+    expr: |
+      max without (coolingDeviceLocationName) (label_replace(clamp_max(coolingDeviceStatus >= 3, 5) - 3, "name", "$1", "coolingDeviceLocationName", "(.*)"))
+      or
+      max without (fanHealthStatus, fanDescr) (label_replace(
+          0 * fanHealthStatus{fanHealthStatus="Normal"}
+        or fanHealthStatus{fanHealthStatus=~"(?i)warning|non-?critical"}
+        or 2 * fanHealthStatus{fanHealthStatus!~"(?i)normal|unknown|warning|non-?critical|"},
+        "name", "$1", "fanDescr", "(.*)"))
+    labels:
+      component: Fan
+  - record: snmp:component_health
+    expr: |
+      max without (temperatureProbeLocationName) (label_replace(clamp_max(temperatureProbeStatus >= 3, 5) - 3, "name", "$1", "temperatureProbeLocationName", "(.*)"))
+      or
+      max without (tempHealthStatus, tempDescr) (label_replace(
+          0 * tempHealthStatus{tempHealthStatus="Normal"}
+        or tempHealthStatus{tempHealthStatus=~"(?i)warning|non-?critical"}
+        or 2 * tempHealthStatus{tempHealthStatus!~"(?i)normal|unknown|warning|non-?critical|"},
+        "name", "$1", "tempDescr", "(.*)"))
+    labels:
+      component: Temperature
+  - record: snmp:component_health
+    expr: |
+      max without (processorDeviceFQDD) (label_replace(clamp_max(processorDeviceStatus >= 3, 5) - 3, "name", "$1", "processorDeviceFQDD", "(.*)"))
+      or
+      max without (cpuVpdHealthStatus, cpuVpdDescription) (label_replace(
+          0 * cpuVpdHealthStatus{cpuVpdHealthStatus="Normal"}
+        or cpuVpdHealthStatus{cpuVpdHealthStatus=~"(?i)warning|non-?critical"}
+        or 2 * cpuVpdHealthStatus{cpuVpdHealthStatus!~"(?i)normal|unknown|warning|non-?critical|"},
+        "name", "$1", "cpuVpdDescription", "(.*)"))
+    labels:
+      component: Processor
+  - record: snmp:component_health
+    expr: |
+      max without (memoryDeviceLocationName) (label_replace(clamp_max(memoryDeviceStatus >= 3, 5) - 3, "name", "$1", "memoryDeviceLocationName", "(.*)"))
+      or
+      max without (memoryHealthStatus, memoryVpdDescription) (label_replace(
+          0 * memoryHealthStatus{memoryHealthStatus="Normal"}
+        or memoryHealthStatus{memoryHealthStatus=~"(?i)warning|non-?critical"}
+        or 2 * memoryHealthStatus{memoryHealthStatus!~"(?i)normal|unknown|warning|non-?critical|"},
+        "name", "$1", "memoryVpdDescription", "(.*)"))
+    labels:
+      component: Memory
+  - record: snmp:component_health
+    expr: |
+      max without (intrusionLocationName) (label_replace(clamp_max(intrusionStatus >= 3, 5) - 3, "name", "$1", "intrusionLocationName", "(.*)"))
+    labels:
+      component: Intrusion
+  - record: snmp:component_health
+    expr: |
+      max without (networkDeviceFQDD) (label_replace(clamp_max(networkDeviceStatus >= 3, 5) - 3, "name", "$1", "networkDeviceFQDD", "(.*)"))
+    labels:
+      component: NIC
+  - record: snmp:component_health
+    expr: |
+      max without (controllerDisplayName) (label_replace(clamp_max(controllerComponentStatus >= 3, 5) - 3, "name", "$1", "controllerDisplayName", "(.*)"))
+    labels:
+      component: Storage controller
+  - record: snmp:component_health
+    expr: |
+      max without (physicalDiskDisplayName) (label_replace(clamp_max(physicalDiskComponentStatus >= 3, 5) - 3, "name", "$1", "physicalDiskDisplayName", "(.*)"))
+      or
+      max without (diskHealthStatus, diskFruName) (label_replace(
+          0 * diskHealthStatus{diskHealthStatus="Normal"}
+        or diskHealthStatus{diskHealthStatus=~"(?i)warning|non-?critical"}
+        or 2 * diskHealthStatus{diskHealthStatus!~"(?i)normal|unknown|warning|non-?critical|"},
+        "name", "$1", "diskFruName", "(.*)"))
+    labels:
+      component: Drive
+  - record: snmp:component_health
+    expr: |
+      max without (virtualDiskDisplayName) (label_replace(clamp_max(virtualDiskComponentStatus >= 3, 5) - 3, "name", "$1", "virtualDiskDisplayName", "(.*)"))
+    labels:
+      component: Volume
+  - record: snmp:component_health
+    expr: |
+      max without (batteryDisplayName) (label_replace(clamp_max(batteryComponentStatus >= 3, 5) - 3, "name", "$1", "batteryDisplayName", "(.*)"))
+    labels:
+      component: Controller battery
+  - record: snmp:component_health
+    expr: |
+      max without (powerUnitName) (label_replace((powerUnitRedundancyStatus >= 3 <= 5) - 3, "name", "$1", "powerUnitName", "(.*)"))
+    labels:
+      component: Power redundancy
+  - record: snmp:component_health
+    expr: |
+      max without (systemHealthSummarySeverity, systemHealthSummaryDescription) (label_replace(
+          systemHealthSummarySeverity{systemHealthSummarySeverity="Warning"}
+        or 2 * systemHealthSummarySeverity{systemHealthSummarySeverity!="Warning"},
+        "name", "$1", "systemHealthSummaryDescription", "(.*)"))
+    labels:
+      component: Active fault
+
 - name: bmc.reachability
   rules:
   - alert: BMCUnreachable
@@ -50,17 +192,18 @@ groups:
         monitoring account is missing or locked out on the BMC, or the BMC's web
         service needs a reset.
 
-  - alert: BMCIPMIScrapeFailing
-    expr: ipmi_up{collector="ipmi", cluster!="unassigned"} == 0
+  - alert: BMCSNMPScrapeFailing
+    expr: up{job="snmp", cluster!="unassigned"} == 0
     for: 30m
     labels:
       severity: warning
     annotations:
-      summary: "IPMI scrape failing"
+      summary: "SNMP scrape failing"
       description: >-
-        ipmi-exporter can't read this BMC's sensors, so temperature, voltage,
-        PSU and CMOS battery checks aren't running. Check that IPMI over LAN is
-        enabled and the monitoring account exists on the BMC.
+        snmp-exporter can't read this BMC over SNMPv3, so the battery, voltage,
+        temperature and fan checks, and on Lenovo the fault messages, aren't
+        running. Usually the monitoring account is missing or has no SNMPv3
+        keys on the BMC, or the BMC's SNMP agent needs a reset.
 
 - name: hardware.power
   rules:
@@ -166,27 +309,15 @@ groups:
       summary: "{{ $labels.name }} is {{ $labels.status }}"
       hardware: *hardware
 
-# Sensor states from IPMI (ipmi-exporter), judged against the BMC's own
-# thresholds. This also covers what the dense Lenovo nodes don't expose over
-# Redfish: their PSUs and fans belong to the enclosure, and the XCC reports them
-# as IPMI sensors.
-- name: hardware.ipmi
+# Health from SNMP (snmp-exporter, through snmp:component_health above) for
+# what Redfish doesn't alert on: batteries, voltages, temperatures, fans on the
+# dense Lenovo nodes (they belong to the enclosure), PSU redundancy, and the
+# Lenovo XCC's own fault messages. Components Redfish already alerts on (DIMMs,
+# drives, volumes, controllers, PSUs) are left to the Redfish rules above.
+- name: hardware.snmp
   rules:
-  - alert: PowerSupplySensorCritical
-    expr: ipmi_sensor_state{type="Power Supply", cluster!="unassigned"} == 2
-    for: 15m
-    keep_firing_for: 10m
-    labels:
-      severity: critical
-    annotations:
-      summary: "Power supply sensor \"{{ $labels.name }}\" is critical"
-      description: >-
-        On Dell this is usually "PS Redundancy": the host, or its FX2 chassis,
-        is down to one power supply. On Lenovo it's an enclosure PSU.
-      hardware: *hardware
-
   - alert: CMOSBatteryFailed
-    expr: ipmi_sensor_state{type="Battery", cluster!="unassigned"} == 2
+    expr: snmp:component_health{name=~"(?i).*cmos.*", cluster!="unassigned"} > 0
     for: 15m
     keep_firing_for: 10m
     labels:
@@ -196,30 +327,45 @@ groups:
       description: "The host will lose its BIOS settings and clock if it loses power."
       hardware: *hardware
 
+  - alert: PowerRedundancyLost
+    expr: snmp:component_health{component="Power redundancy", cluster!="unassigned"} == 2
+    for: 15m
+    keep_firing_for: 10m
+    labels:
+      severity: critical
+    annotations:
+      summary: "{{ $labels.name }}: redundancy lost"
+      description: >-
+        The host, or its FX2 chassis, is down to one power supply. Another PSU
+        or feed failure takes it down.
+      hardware: *hardware
+
   - alert: TemperatureWarning
-    expr: ipmi_temperature_state{cluster!="unassigned"} == 1
+    expr: snmp:component_health{component="Temperature", cluster!="unassigned"} == 1
     for: 15m
     keep_firing_for: 10m
     labels:
       severity: warning
     annotations:
       summary: "{{ $labels.name }} is above its warning threshold"
-      description: "{{ $labels.name }} is at {{ with query (printf \"ipmi_temperature_celsius{instance='%s',id='%s'}\" $labels.instance $labels.id) }}{{ with first . }}{{ .Value }}{{ end }}{{ end }}°C."
+      # Dell reports tenths of a degree, Lenovo whole degrees.
+      description: &temperature >-
+        {{ $labels.name }} is at {{ with query (printf "temperatureProbeReading{instance='%s',temperatureProbeLocationName='%s'} / 10 or tempReading{instance='%s',tempDescr='%s'}" $labels.instance $labels.name $labels.instance $labels.name) }}{{ with first . }}{{ printf "%.0f" .Value }}{{ end }}{{ end }}°C.
       hardware: *hardware
 
   - alert: TemperatureCritical
-    expr: ipmi_temperature_state{cluster!="unassigned"} == 2
+    expr: snmp:component_health{component="Temperature", cluster!="unassigned"} == 2
     for: 5m
     keep_firing_for: 10m
     labels:
       severity: critical
     annotations:
       summary: "{{ $labels.name }} is above its critical threshold"
-      description: "{{ $labels.name }} is at {{ with query (printf \"ipmi_temperature_celsius{instance='%s',id='%s'}\" $labels.instance $labels.id) }}{{ with first . }}{{ .Value }}{{ end }}{{ end }}°C."
+      description: *temperature
       hardware: *hardware
 
   - alert: VoltageCritical
-    expr: ipmi_voltage_state{cluster!="unassigned"} == 2 or ipmi_sensor_state{type="Voltage", cluster!="unassigned"} == 2
+    expr: snmp:component_health{component="Voltage", name!~"(?i).*cmos.*", cluster!="unassigned"} == 2
     for: 15m
     keep_firing_for: 10m
     labels:
@@ -228,25 +374,39 @@ groups:
       summary: "Voltage sensor \"{{ $labels.name }}\" is critical"
       hardware: *hardware
 
-  - alert: FanSpeedCritical
-    expr: ipmi_fan_speed_state{cluster!="unassigned"} == 2
+  - alert: FanCritical
+    expr: snmp:component_health{component="Fan", cluster!="unassigned"} == 2
     for: 15m
     keep_firing_for: 10m
     labels:
       severity: critical
     annotations:
-      summary: "{{ $labels.name }} speed is critical"
+      summary: "{{ $labels.name }} is critical"
       hardware: *hardware
 
-  - alert: ChassisCoolingFault
-    # ipmi-exporter reports this as 1 for no fault, 0 for fault.
-    expr: ipmi_chassis_cooling_fault_state{cluster!="unassigned"} == 0
+  - alert: ChassisIntrusion
+    expr: snmp:component_health{component="Intrusion", cluster!="unassigned"} > 0
+    for: 15m
+    keep_firing_for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: "Chassis intrusion detected ({{ $labels.name }})"
+      description: "The chassis cover was opened, or the intrusion switch is faulty."
+      hardware: *hardware
+
+  # Critical only, like HostHealthCritical. The warnings on our Lenovos are
+  # mostly "No bootable device found" and link down on unused LOM ports; they
+  # show on the dashboard instead.
+  - alert: LenovoActiveFault
+    expr: snmp:component_health{component="Active fault", cluster!="unassigned"} == 2
     for: 15m
     keep_firing_for: 10m
     labels:
       severity: critical
     annotations:
-      summary: "Chassis cooling fault"
+      summary: "{{ $labels.name }}"
+      description: "From the XCC's list of active faults, the same text its web UI shows."
       hardware: *hardware
 
 - name: esi.blackbox.alerts
