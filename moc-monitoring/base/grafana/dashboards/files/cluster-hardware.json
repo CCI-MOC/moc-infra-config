@@ -18,10 +18,20 @@
   "version": 1,
   "links": [
     {
-      "title": "BMC overview",
+      "title": "Problems",
       "type": "link",
-      "url": "/d/3faidY24k/bmc-overview",
-      "icon": "dashboard"
+      "url": "/d/problems/problems",
+      "icon": "bolt",
+      "keepTime": true,
+      "includeVars": true
+    },
+    {
+      "title": "Host hardware",
+      "type": "link",
+      "url": "/d/host-hardware/host-hardware",
+      "icon": "dashboard",
+      "keepTime": true,
+      "includeVars": false
     },
     {
       "title": "Active notifications",
@@ -1115,8 +1125,8 @@
                 "id": "links",
                 "value": [
                   {
-                    "title": "BMC details for ${__value.raw}",
-                    "url": "/d/3faidY24k/bmc-overview?var-job=idrac_exporter&var-instance=${__data.fields.instance}"
+                    "title": "Host hardware for ${__value.raw}",
+                    "url": "/d/host-hardware/host-hardware?var-instance=${__data.fields.instance}&${__url_time_range}"
                   }
                 ]
               }
@@ -2023,8 +2033,8 @@
                     "id": "links",
                     "value": [
                       {
-                        "title": "BMC details",
-                        "url": "/d/3faidY24k/bmc-overview?var-job=idrac_exporter&var-instance=${__data.fields.instance}"
+                        "title": "Host hardware",
+                        "url": "/d/host-hardware/host-hardware?var-instance=${__data.fields.instance}&${__url_time_range}"
                       }
                     ]
                   }

@@ -3,26 +3,20 @@ kind: Kustomization
 namespace: moc-monitoring
 
 configMapGenerator:
-  - name: grafana-dashboard-idrac-overview
-    options:
-      disableNameSuffixHash: true
-    files:
-    - files/idrac_overview.json
-
-  - name: grafana-dashboard-idrac
-    options:
-      disableNameSuffixHash: true
-    files:
-    - files/idrac.json
-
-  - name: grafana-dashboard-status-alternative
-    options:
-      disableNameSuffixHash: true
-    files:
-    - files/status-alternative.json
-
   - name: grafana-dashboard-cluster-hardware
     options:
       disableNameSuffixHash: true
     files:
     - files/cluster-hardware.json
+
+  - name: grafana-dashboard-problems
+    options:
+      disableNameSuffixHash: true
+    files:
+    - files/problems.json
+
+  - name: grafana-dashboard-host-hardware
+    options:
+      disableNameSuffixHash: true
+    files:
+    - files/host-hardware.json
