@@ -32,18 +32,15 @@ spec:
               mountPath: /etc/grafana/provisioning/dashboards
             - name: grafana-datasources
               mountPath: /etc/grafana/provisioning/datasources
-            - name: grafana-dashboard-idrac
-              mountPath: /var/lib/grafana/dashboards/idrac.json
-              subPath: idrac.json
-            - name: grafana-dashboard-idrac-overview
-              mountPath: /var/lib/grafana/dashboards/idrac_overview.json
-              subPath: idrac_overview.json
-            - name: grafana-dashboard-status-alternative
-              mountPath: /var/lib/grafana/dashboards/status-alternative.json
-              subPath: status-alternative.json
             - name: grafana-dashboard-cluster-hardware
               mountPath: /var/lib/grafana/dashboards/cluster-hardware.json
               subPath: cluster-hardware.json
+            - name: grafana-dashboard-problems
+              mountPath: /var/lib/grafana/dashboards/problems.json
+              subPath: problems.json
+            - name: grafana-dashboard-host-hardware
+              mountPath: /var/lib/grafana/dashboards/host-hardware.json
+              subPath: host-hardware.json
       volumes:
         - name: grafana-storage
           persistentVolumeClaim:
@@ -54,15 +51,12 @@ spec:
         - name: grafana-datasources
           configMap:
             name: grafana-datasources
-        - name: grafana-dashboard-idrac
-          configMap:
-            name: grafana-dashboard-idrac
-        - name: grafana-dashboard-idrac-overview
-          configMap:
-            name: grafana-dashboard-idrac-overview
-        - name: grafana-dashboard-status-alternative
-          configMap:
-            name: grafana-dashboard-status-alternative
         - name: grafana-dashboard-cluster-hardware
           configMap:
             name: grafana-dashboard-cluster-hardware
+        - name: grafana-dashboard-problems
+          configMap:
+            name: grafana-dashboard-problems
+        - name: grafana-dashboard-host-hardware
+          configMap:
+            name: grafana-dashboard-host-hardware

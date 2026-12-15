@@ -234,7 +234,8 @@ groups:
       summary: "System health is Critical"
       description: >-
         The BMC's overall health rollup is Critical. Look for a component alert
-        on the same host; if there isn't one, the BMC's event log says why.
+        on the same host, or open the host on the Host Hardware dashboard: its
+        "Why health isn't OK" and BMC events tables show what's behind it.
       hardware: *hardware
 
   - alert: MemoryModuleUnhealthy

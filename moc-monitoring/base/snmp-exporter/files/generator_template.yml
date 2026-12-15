@@ -165,6 +165,10 @@ modules:
       - LENOVO-XCC-MIB::raidDriveMediaErrCnt
       - LENOVO-XCC-MIB::raidVolumeStatus
       - LENOVO-XCC-MIB::systemHealthSummarySeverity
+      # GPU inventory: one series per GPU function, labelled with the product
+      # name, slot, serial and part number. The onboard VGA is in this table
+      # too, with no manufacturer.
+      - LENOVO-XCC-MIB::adapterGPUFunctionIndex
     lookups:
       - source_indexes: [tempIndex]
         lookup: LENOVO-XCC-MIB::tempDescr
@@ -199,7 +203,27 @@ modules:
       - source_indexes: [systemHealthSummaryIndex]
         lookup: LENOVO-XCC-MIB::systemHealthSummaryDescription
         drop_source_indexes: true
+      - source_indexes: [adapterGPUFunctionIndex]
+        lookup: LENOVO-XCC-MIB::adapterGPUFunctionAdapterVPDProdName
+      - source_indexes: [adapterGPUFunctionIndex]
+        lookup: LENOVO-XCC-MIB::adapterGPUFunctionGpuVPDManufacturer
+      - source_indexes: [adapterGPUFunctionIndex]
+        lookup: LENOVO-XCC-MIB::adapterGPUFunctionPCISlotDesignation
+      - source_indexes: [adapterGPUFunctionIndex]
+        lookup: LENOVO-XCC-MIB::adapterGPUFunctionGpuVPDSerialNo
+      - source_indexes: [adapterGPUFunctionIndex]
+        lookup: LENOVO-XCC-MIB::adapterGPUFunctionGpuVPDPartNo
     overrides:
+      adapterGPUFunctionAdapterVPDProdName:
+        type: DisplayString
+      adapterGPUFunctionGpuVPDManufacturer:
+        type: DisplayString
+      adapterGPUFunctionPCISlotDesignation:
+        type: DisplayString
+      adapterGPUFunctionGpuVPDSerialNo:
+        type: DisplayString
+      adapterGPUFunctionGpuVPDPartNo:
+        type: DisplayString
       tempHealthStatus:
         type: DisplayString
       voltHealthStatus:
