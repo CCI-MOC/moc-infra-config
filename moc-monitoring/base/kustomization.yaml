@@ -6,7 +6,6 @@ resources:
 - idrac-exporter
 - prometheus
 - blackbox-exporter
-- ipmi-exporter
 - snmp-exporter
 - alert-manager
 - grafana

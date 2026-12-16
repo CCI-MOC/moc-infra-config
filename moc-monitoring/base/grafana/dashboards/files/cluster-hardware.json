@@ -1,7 +1,7 @@
 {
   "uid": "cluster-hardware",
   "title": "Cluster Hardware",
-  "description": "Hardware status of the clusters in oac-infra, from their BMCs.",
+  "description": "Hardware status of the clusters in oac-infra, from their BMCs, and the unassigned hardware you can pick spares from.",
   "tags": [
     "hardware",
     "bmc"
@@ -34,16 +34,12 @@
       "includeVars": false
     },
     {
-      "title": "Active notifications",
-      "type": "link",
-      "url": "/alerting/groups?alertmanager=Alertmanager",
-      "icon": "bolt"
-    },
-    {
       "title": "Silences",
       "type": "link",
       "url": "/alerting/silences?alertmanager=Alertmanager",
-      "icon": "bell"
+      "icon": "bell",
+      "keepTime": false,
+      "includeVars": false
     }
   ],
   "templating": {
@@ -423,7 +419,7 @@
     {
       "id": 6,
       "type": "stat",
-      "title": "Firing alerts",
+      "title": "Active problems",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -463,7 +459,13 @@
           },
           "color": {
             "mode": "thresholds"
-          }
+          },
+          "links": [
+            {
+              "title": "Open the problems page",
+              "url": "/d/problems/problems?${__url_time_range}&${cluster:queryparam}&${role:queryparam}"
+            }
+          ]
         },
         "overrides": []
       },
@@ -501,7 +503,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(ipmi_dcmi_power_consumption_watts{cluster=~\"$cluster\", role=~\"$role\"})",
+          "expr": "sum((max by (cluster, role, node, node_name, instance, bmc_type) (idrac_power_control_consumed_watts{id=\"0\", cluster=~\"$cluster\", role=~\"$role\"}) or max by (cluster, role, node, node_name, instance, bmc_type) (amperageProbeReading{amperageProbeLocationName=\"System Board Pwr Consumption\", cluster=~\"$cluster\", role=~\"$role\"})))",
           "refId": "A",
           "instant": true,
           "range": false
@@ -538,7 +540,7 @@
           "values": false
         }
       },
-      "description": "Sum of DCMI power readings for the selected hosts."
+      "description": "What the BMCs report the servers drawing right now (Redfish, or SNMP where Redfish has nothing)."
     },
     {
       "id": 8,
@@ -660,7 +662,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (cluster) (ipmi_dcmi_power_consumption_watts{cluster=~\"$cluster\", role=~\"$role\"})",
+          "expr": "sum by (cluster) ((max by (cluster, role, node, node_name, instance, bmc_type) (idrac_power_control_consumed_watts{id=\"0\", cluster=~\"$cluster\", role=~\"$role\"}) or max by (cluster, role, node, node_name, instance, bmc_type) (amperageProbeReading{amperageProbeLocationName=\"System Board Pwr Consumption\", cluster=~\"$cluster\", role=~\"$role\"})))",
           "refId": "J",
           "instant": true,
           "range": false,
@@ -1000,7 +1002,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (cluster, role, node, node_name, instance, bmc_type) (ipmi_up{collector=\"ipmi\", cluster=~\"$cluster\", role=~\"$role\"})",
+          "expr": "max by (cluster, role, node, node_name, instance, bmc_type) (up{job=\"snmp\", cluster=~\"$cluster\", role=~\"$role\"})",
           "refId": "E",
           "instant": true,
           "range": false,
@@ -1011,7 +1013,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (cluster, role, node, node_name, instance, bmc_type) (ipmi_dcmi_power_consumption_watts{cluster=~\"$cluster\", role=~\"$role\"})",
+          "expr": "(max by (cluster, role, node, node_name, instance, bmc_type) (idrac_power_control_consumed_watts{id=\"0\", cluster=~\"$cluster\", role=~\"$role\"}) or max by (cluster, role, node, node_name, instance, bmc_type) (amperageProbeReading{amperageProbeLocationName=\"System Board Pwr Consumption\", cluster=~\"$cluster\", role=~\"$role\"}))",
           "refId": "F",
           "instant": true,
           "range": false,
@@ -1022,7 +1024,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (cluster, role, node, node_name, instance, bmc_type) (ipmi_temperature_celsius{name=\"Inlet Temp\", cluster=~\"$cluster\", role=~\"$role\"}) or max by (cluster, role, node, node_name, instance, bmc_type) (ipmi_temperature_celsius{name=\"Ambient Temp\", cluster=~\"$cluster\", role=~\"$role\"})",
+          "expr": "(max by (cluster, role, node, node_name, instance, bmc_type) (idrac_sensors_temperature{name=~\"System Board Inlet Temp|Ambient Temp|Chassis Ambient Temp\", cluster=~\"$cluster\", role=~\"$role\"}) or max by (cluster, role, node, node_name, instance, bmc_type) (temperatureProbeReading{temperatureProbeLocationName=~\"System Board Inlet Temp|Ambient Temp|Chassis Ambient Temp\", cluster=~\"$cluster\", role=~\"$role\"}) / 10)",
           "refId": "G",
           "instant": true,
           "range": false,
@@ -1092,7 +1094,7 @@
               "Value #B": "Health",
               "Value #C": "Power",
               "Value #D": "Redfish",
-              "Value #E": "IPMI",
+              "Value #E": "SNMP",
               "Value #F": "Watts",
               "Value #G": "Inlet",
               "Value #I": "Alerts"
@@ -1313,7 +1315,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "IPMI"
+              "options": "SNMP"
             },
             "properties": [
               {
@@ -1501,14 +1503,8 @@
     {
       "id": 10,
       "type": "table",
-      "title": "Firing alerts",
-      "description": "From Prometheus, so it includes alerts someone has silenced. The link opens Alertmanager's view, which shows which are silenced and why, and where you can silence or expire.",
-      "links": [
-        {
-          "title": "Active notifications and silences",
-          "url": "/alerting/groups?alertmanager=Alertmanager"
-        }
-      ],
+      "title": "Active problems",
+      "description": "Firing alerts in these clusters, newest first. Click a node for its hardware, or a problem to silence it. The problems page has filters and history.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1525,8 +1521,19 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "ALERTS{alertstate=\"firing\", cluster=~\"$cluster\", role=~\"$role\"}",
+          "expr": "label_replace(label_replace(ALERTS_FOR_STATE{cluster=~\"$cluster\", role=~\"$role\"} * 1000 and ignoring (alertstate) ALERTS{alertstate=\"firing\"}, \"item\", \"$1\", \"id\", \"(.+)\"), \"item\", \"$1\", \"name\", \"(.+)\")",
           "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "label_replace(label_replace(time() - ALERTS_FOR_STATE{cluster=~\"$cluster\", role=~\"$role\"} and ignoring (alertstate) ALERTS{alertstate=\"firing\"}, \"item\", \"$1\", \"id\", \"(.+)\"), \"item\", \"$1\", \"name\", \"(.+)\")",
+          "refId": "B",
           "instant": true,
           "range": false,
           "format": "table"
@@ -1534,43 +1541,112 @@
       ],
       "transformations": [
         {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "Value #A",
+                "Value #B",
+                "severity",
+                "cluster",
+                "node",
+                "role",
+                "instance",
+                "alertname",
+                "item",
+                "status",
+                "component"
+              ]
+            }
+          }
+        },
+        {
           "id": "organize",
           "options": {
-            "excludeByName": {
-              "Time": true,
-              "Value": true,
-              "__name__": true,
-              "alertstate": true,
-              "job": true,
-              "bmc_type": true,
-              "node_name": true,
-              "collector": true
-            },
             "indexByName": {
-              "alertname": 0,
-              "severity": 1,
-              "cluster": 2,
-              "node": 3,
-              "role": 4
+              "Value #A": 0,
+              "Value #B": 1,
+              "severity": 2,
+              "cluster": 3,
+              "node": 4,
+              "role": 5,
+              "instance": 6,
+              "alertname": 7,
+              "item": 8,
+              "status": 9,
+              "component": 10
             },
             "renameByName": {
-              "alertname": "Alert",
+              "Value #A": "Started",
+              "Value #B": "Age",
               "severity": "Severity",
               "cluster": "Cluster",
               "node": "Node",
               "role": "Role",
               "instance": "BMC",
-              "id": "Id",
-              "name": "Sensor",
+              "alertname": "Problem",
+              "item": "Item",
               "status": "Status",
-              "type": "Type"
+              "component": "Component"
             }
           }
         }
       ],
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "transparent"
+          }
+        },
         "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Started"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeAsIso"
+              },
+              {
+                "id": "custom.width",
+                "value": 175
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Age"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurations"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
           {
             "matcher": {
               "id": "byName",
@@ -1584,12 +1660,12 @@
                     "type": "value",
                     "options": {
                       "critical": {
-                        "text": "critical",
+                        "text": "Critical",
                         "color": "red",
                         "index": 0
                       },
                       "warning": {
-                        "text": "warning",
+                        "text": "Warning",
                         "color": "yellow",
                         "index": 1
                       }
@@ -1600,8 +1676,190 @@
               {
                 "id": "custom.cellOptions",
                 "value": {
-                  "type": "color-text"
+                  "type": "color-background",
+                  "mode": "basic"
                 }
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Node"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Host hardware for ${__value.raw}",
+                    "url": "/d/host-hardware/host-hardware?var-instance=${__data.fields.instance}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "BMC"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Host hardware",
+                    "url": "/d/host-hardware/host-hardware?var-instance=${__data.fields.instance}&${__url_time_range}"
+                  },
+                  {
+                    "title": "Open the BMC web UI",
+                    "url": "https://${__data.fields.instance}",
+                    "targetBlank": true
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Problem"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Silence this problem on this host",
+                    "url": "/alerting/silence/new?alertmanager=Alertmanager&matcher=alertname%3D${__data.fields.alertname}&matcher=instance%3D${__data.fields.instance}",
+                    "targetBlank": true
+                  },
+                  {
+                    "title": "Host hardware",
+                    "url": "/d/host-hardware/host-hardware?var-instance=${__data.fields.instance}&${__url_time_range}"
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 210
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Item"
+            },
+            "properties": [
+              {
+                "id": "custom.minWidth",
+                "value": 250
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Role"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Component"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Age"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Role"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "BMC"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Component"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
               }
             ]
           }
@@ -1612,8 +1870,8 @@
         "cellHeight": "sm",
         "sortBy": [
           {
-            "displayName": "Severity",
-            "desc": false
+            "displayName": "Started",
+            "desc": true
           }
         ]
       }
@@ -1622,7 +1880,7 @@
       "id": 11,
       "type": "table",
       "title": "Unhealthy components",
-      "description": "Components whose Redfish health isn't OK, plus IPMI power supply, battery and voltage sensors in a critical state.",
+      "description": "Components that aren't OK: Redfish health, and SNMP components in a warning or critical state.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1639,19 +1897,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "label_replace({__name__=~\"idrac_(memory_module|storage_drive|storage_volume|storage|power_supply|sensors_fan|dell_controller_battery)_health\", status!=\"OK\", cluster=~\"$cluster\", role=~\"$role\"}, \"component\", \"$1\", \"__name__\", \"idrac_(.*)_health\")",
+          "expr": "(\n  label_replace({__name__=~\"idrac_.+_health\", __name__!=\"idrac_system_health\", cluster=~\"$cluster\", role=~\"$role\"}, \"source\", \"Redfish $1\", \"__name__\", \"idrac_(.+)_health\")\n  or label_replace(snmp:component_health{cluster=~\"$cluster\", role=~\"$role\"}, \"source\", \"SNMP $1\", \"component\", \"(.*)\")\n) > 0",
           "refId": "A",
-          "instant": true,
-          "range": false,
-          "format": "table"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "label_replace(ipmi_sensor_state{type=~\"Power Supply|Battery|Voltage\", cluster=~\"$cluster\", role=~\"$role\"} == 2, \"component\", \"ipmi $1\", \"type\", \"(.*)\")",
-          "refId": "B",
           "instant": true,
           "range": false,
           "format": "table"
@@ -1659,51 +1906,64 @@
       ],
       "transformations": [
         {
-          "id": "merge",
-          "options": {}
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "cluster",
+                "node",
+                "instance",
+                "source",
+                "name",
+                "id",
+                "Value"
+              ]
+            }
+          }
         },
         {
           "id": "organize",
           "options": {
-            "excludeByName": {
-              "Time": true,
-              "__name__": true,
-              "job": true,
-              "bmc_type": true,
-              "node_name": true,
-              "instance": true,
-              "role": true,
-              "storage_id": true,
-              "type": true,
-              "Value #A": true,
-              "Value #B": true
-            },
             "indexByName": {
               "cluster": 0,
               "node": 1,
-              "component": 2,
-              "id": 3,
+              "instance": 2,
+              "source": 3,
               "name": 4,
-              "status": 5
+              "id": 5,
+              "Value": 6
             },
             "renameByName": {
               "cluster": "Cluster",
               "node": "Node",
-              "component": "Component",
-              "id": "Id",
+              "instance": "BMC",
+              "source": "Source",
               "name": "Name",
-              "status": "Status"
+              "id": "Id",
+              "Value": "Health"
             }
           }
         }
       ],
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "transparent"
+          }
+        },
         "overrides": [
           {
             "matcher": {
               "id": "byName",
-              "options": "Status"
+              "options": "Health"
             },
             "properties": [
               {
@@ -1712,12 +1972,12 @@
                   {
                     "type": "value",
                     "options": {
-                      "Warning": {
+                      "1": {
                         "text": "Warning",
                         "color": "yellow",
                         "index": 0
                       },
-                      "Critical": {
+                      "2": {
                         "text": "Critical",
                         "color": "red",
                         "index": 1
@@ -1729,8 +1989,99 @@
               {
                 "id": "custom.cellOptions",
                 "value": {
-                  "type": "color-text"
+                  "type": "color-background",
+                  "mode": "basic"
                 }
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Node"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Host hardware for ${__value.raw}",
+                    "url": "/d/host-hardware/host-hardware?var-instance=${__data.fields.instance}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "BMC"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Host hardware",
+                    "url": "/d/host-hardware/host-hardware?var-instance=${__data.fields.instance}&${__url_time_range}"
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "BMC"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Id"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 50
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cluster"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
               }
             ]
           }
@@ -1738,7 +2089,13 @@
       },
       "options": {
         "showHeader": true,
-        "cellHeight": "sm"
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Health",
+            "desc": true
+          }
+        ]
       }
     },
     {
@@ -1850,7 +2207,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (cluster) (ipmi_dcmi_power_consumption_watts{cluster=~\"$cluster\", role=~\"$role\"})",
+          "expr": "sum by (cluster) ((max by (cluster, role, node, node_name, instance, bmc_type) (idrac_power_control_consumed_watts{id=\"0\", cluster=~\"$cluster\", role=~\"$role\"}) or max by (cluster, role, node, node_name, instance, bmc_type) (amperageProbeReading{amperageProbeLocationName=\"System Board Pwr Consumption\", cluster=~\"$cluster\", role=~\"$role\"})))",
           "refId": "A",
           "legendFormat": "{{cluster}}"
         }
@@ -1902,7 +2259,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max by (node) (ipmi_temperature_celsius{name=\"Inlet Temp\", cluster=~\"$cluster\", role=~\"$role\"}) or max by (node) (ipmi_temperature_celsius{name=\"Ambient Temp\", cluster=~\"$cluster\", role=~\"$role\"})",
+          "expr": "max by (node) ((max by (cluster, role, node, node_name, instance, bmc_type) (idrac_sensors_temperature{name=~\"System Board Inlet Temp|Ambient Temp|Chassis Ambient Temp\", cluster=~\"$cluster\", role=~\"$role\"}) or max by (cluster, role, node, node_name, instance, bmc_type) (temperatureProbeReading{temperatureProbeLocationName=~\"System Board Inlet Temp|Ambient Temp|Chassis Ambient Temp\", cluster=~\"$cluster\", role=~\"$role\"}) / 10))",
           "refId": "A",
           "legendFormat": "{{node}}"
         }
@@ -1931,285 +2288,654 @@
       "id": 17,
       "type": "row",
       "title": "Unassigned hardware",
-      "collapsed": true,
+      "collapsed": false,
       "gridPos": {
         "x": 0,
         "y": 71,
         "w": 24,
         "h": 1
       },
-      "panels": [
+      "panels": []
+    },
+    {
+      "id": 15,
+      "type": "table",
+      "title": "Unassigned servers",
+      "description": "Every unassigned server (spares, ESI nodes, anything not in a cluster), to pick hardware from. Empty columns mean we can't read the BMC (Redfish failing), usually because it has no monitoring account. Sort or filter any column; click a BMC for the host's hardware.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 72,
+        "w": 24,
+        "h": 16
+      },
+      "targets": [
         {
-          "id": 15,
-          "type": "table",
-          "title": "Unassigned servers that aren't healthy",
-          "description": "BMCs in bmc-targets/unassigned.yaml whose health isn't OK. Worth knowing before handing the hardware out.",
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "gridPos": {
-            "x": 0,
-            "y": 72,
-            "w": 14,
-            "h": 10
+          "expr": "max by (instance, bmc_type) (probe_success{job=\"idrac_ping\", cluster=\"unassigned\", bmc_type=~\"idrac|lenovo\"})",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
           },
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "expr": "max by (instance, bmc_type, hostname, model) (idrac_system_machine_info{cluster=\"unassigned\"}) and on (instance) (idrac_system_health{cluster=\"unassigned\"} > 0)",
-              "refId": "A",
-              "instant": true,
-              "range": false,
-              "format": "table"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "expr": "max by (instance, bmc_type) (idrac_system_health{cluster=\"unassigned\"}) and on (instance) (idrac_system_health{cluster=\"unassigned\"} > 0)",
-              "refId": "B",
-              "instant": true,
-              "range": false,
-              "format": "table"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "expr": "max by (instance, bmc_type) (idrac_system_power_on{cluster=\"unassigned\"}) and on (instance) (idrac_system_health{cluster=\"unassigned\"} > 0)",
-              "refId": "C",
-              "instant": true,
-              "range": false,
-              "format": "table"
-            }
-          ],
-          "transformations": [
-            {
-              "id": "merge",
-              "options": {}
-            },
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true,
-                  "Value #A": true
-                },
-                "indexByName": {
-                  "instance": 0,
-                  "hostname": 1,
-                  "bmc_type": 2,
-                  "model": 3,
-                  "Value #B": 4,
-                  "Value #C": 5
-                },
-                "renameByName": {
-                  "instance": "BMC",
-                  "hostname": "BMC hostname",
-                  "bmc_type": "Type",
-                  "model": "Model",
-                  "Value #B": "Health",
-                  "Value #C": "Power"
-                }
-              }
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {},
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "BMC"
-                },
-                "properties": [
-                  {
-                    "id": "links",
-                    "value": [
-                      {
-                        "title": "Host hardware",
-                        "url": "/d/host-hardware/host-hardware?var-instance=${__data.fields.instance}&${__url_time_range}"
-                      }
-                    ]
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Health"
-                },
-                "properties": [
-                  {
-                    "id": "mappings",
-                    "value": [
-                      {
-                        "type": "value",
-                        "options": {
-                          "0": {
-                            "text": "OK",
-                            "color": "green",
-                            "index": 0
-                          },
-                          "1": {
-                            "text": "Warning",
-                            "color": "yellow",
-                            "index": 1
-                          },
-                          "2": {
-                            "text": "Critical",
-                            "color": "red",
-                            "index": 2
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "color-background",
-                      "mode": "basic"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Power"
-                },
-                "properties": [
-                  {
-                    "id": "mappings",
-                    "value": [
-                      {
-                        "type": "value",
-                        "options": {
-                          "1": {
-                            "text": "On",
-                            "color": "green",
-                            "index": 0
-                          },
-                          "0": {
-                            "text": "Off",
-                            "color": "red",
-                            "index": 1
-                          }
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "color-background",
-                      "mode": "basic"
-                    }
-                  }
-                ]
-              }
-            ]
+          "expr": "max by (instance, model, hostname) (idrac_system_machine_info{cluster=\"unassigned\", bmc_type=~\"idrac|lenovo\"})",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
           },
+          "expr": "max by (instance) (idrac_system_cpu_count{cluster=\"unassigned\", bmc_type=~\"idrac|lenovo\"})",
+          "refId": "C",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (instance) (idrac_system_memory_size_bytes{cluster=\"unassigned\", bmc_type=~\"idrac|lenovo\"})",
+          "refId": "D",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "count by (instance) (idrac_storage_drive_info{cluster=\"unassigned\", bmc_type=~\"idrac|lenovo\"})",
+          "refId": "E",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (instance) (idrac_storage_drive_capacity_bytes{cluster=\"unassigned\", bmc_type=~\"idrac|lenovo\"})",
+          "refId": "F",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (instance) (idrac_system_power_on{cluster=\"unassigned\", bmc_type=~\"idrac|lenovo\"})",
+          "refId": "G",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (instance) (idrac_system_health{cluster=\"unassigned\", bmc_type=~\"idrac|lenovo\"})",
+          "refId": "H",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (instance) (up{job=\"idrac_exporter\", cluster=\"unassigned\", bmc_type=~\"idrac|lenovo\"})",
+          "refId": "J",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (instance) (up{job=\"snmp\", cluster=\"unassigned\", bmc_type=~\"idrac|lenovo\"})",
+          "refId": "K",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "count by (instance) (adapterGPUFunctionIndex{adapterGPUFunctionGpuVPDManufacturer!=\"\", cluster=\"unassigned\", bmc_type=~\"idrac|lenovo\"})",
+          "refId": "L",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "joinByField",
           "options": {
-            "showHeader": true,
-            "cellHeight": "sm",
-            "sortBy": [
-              {
-                "displayName": "Health",
-                "desc": true
-              }
-            ]
+            "byField": "instance",
+            "mode": "outer"
           }
         },
         {
-          "id": 16,
-          "type": "table",
-          "title": "Unassigned BMCs not answering ping",
-          "description": "Last answered is within Prometheus' retention; empty means not in that window at all. These are candidates for removal from unassigned.yaml.",
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "instance",
+                "hostname",
+                "bmc_type",
+                "model",
+                "Value #C",
+                "Value #D",
+                "Value #E",
+                "Value #F",
+                "Value #L",
+                "Value #G",
+                "Value #H",
+                "Value #A",
+                "Value #J",
+                "Value #K"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "instance": 0,
+              "hostname": 1,
+              "bmc_type": 2,
+              "model": 3,
+              "Value #C": 4,
+              "Value #D": 5,
+              "Value #E": 6,
+              "Value #F": 7,
+              "Value #L": 8,
+              "Value #G": 9,
+              "Value #H": 10,
+              "Value #A": 11,
+              "Value #J": 12,
+              "Value #K": 13
+            },
+            "renameByName": {
+              "instance": "BMC",
+              "hostname": "BMC hostname",
+              "bmc_type": "Type",
+              "model": "Model",
+              "Value #C": "CPUs",
+              "Value #D": "Memory",
+              "Value #E": "Drives",
+              "Value #F": "Drive capacity",
+              "Value #L": "GPUs",
+              "Value #G": "Power",
+              "Value #H": "Health",
+              "Value #A": "Ping",
+              "Value #J": "Redfish",
+              "Value #K": "SNMP"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": true
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "transparent"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "BMC"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Host hardware",
+                    "url": "/d/host-hardware/host-hardware?var-instance=${__data.fields.instance}&${__url_time_range}"
+                  },
+                  {
+                    "title": "Open the BMC web UI",
+                    "url": "https://${__data.fields.instance}",
+                    "targetBlank": true
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "BMC hostname"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Type"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 65
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPUs"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 75
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "GPUs"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 75
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Drives"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Memory"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Drive capacity"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "decbytes"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 135
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Power"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "On",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "Off",
+                        "color": "orange",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Health"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "OK",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "Warning",
+                        "color": "yellow",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "Critical",
+                        "color": "red",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Ping"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "up",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "DOWN",
+                        "color": "red",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Redfish"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "ok",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "failing",
+                        "color": "orange",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "SNMP"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "ok",
+                        "color": "green",
+                        "index": 0
+                      },
+                      "0": {
+                        "text": "failing",
+                        "color": "orange",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Health",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 16,
+      "type": "table",
+      "title": "Unassigned BMCs not answering ping",
+      "description": "Last answered is within Prometheus' retention; empty means not in that window at all. These are candidates for removal from unassigned.yaml.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 88,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "gridPos": {
-            "x": 14,
-            "y": 72,
-            "w": 10,
-            "h": 10
+          "expr": "max by (instance, bmc_type) (probe_success{job=\"idrac_ping\", cluster=\"unassigned\"}) == 0",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
           },
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "expr": "max by (instance, bmc_type) (probe_success{job=\"idrac_ping\", cluster=\"unassigned\"}) == 0",
-              "refId": "A",
-              "instant": true,
-              "range": false,
-              "format": "table"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "${datasource}"
-              },
-              "expr": "max by (instance, bmc_type) (last_over_time(timestamp(probe_success{job=\"idrac_ping\", cluster=\"unassigned\"} == 1)[15d:1h])) * 1000 and on (instance) (probe_success{job=\"idrac_ping\", cluster=\"unassigned\"} == 0)",
-              "refId": "B",
-              "instant": true,
-              "range": false,
-              "format": "table"
-            }
-          ],
-          "transformations": [
-            {
-              "id": "merge",
-              "options": {}
-            },
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true,
-                  "Value #A": true
-                },
-                "renameByName": {
-                  "instance": "BMC",
-                  "bmc_type": "Type",
-                  "Value #B": "Last answered"
-                }
-              }
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {},
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Last answered"
-                },
-                "properties": [
-                  {
-                    "id": "unit",
-                    "value": "dateTimeFromNow"
-                  }
-                ]
-              }
-            ]
-          },
+          "expr": "max by (instance, bmc_type) (last_over_time(timestamp(probe_success{job=\"idrac_ping\", cluster=\"unassigned\"} == 1)[15d:1h])) * 1000 and on (instance) (probe_success{job=\"idrac_ping\", cluster=\"unassigned\"} == 0)",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
           "options": {
-            "showHeader": true,
-            "cellHeight": "sm"
+            "excludeByName": {
+              "Time": true,
+              "Value #A": true
+            },
+            "renameByName": {
+              "instance": "BMC",
+              "bmc_type": "Type",
+              "Value #B": "Last answered"
+            }
           }
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last answered"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      }
     }
   ]
 }
