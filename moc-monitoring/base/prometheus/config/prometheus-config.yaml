@@ -35,24 +35,6 @@ scrape_configs:
     - target_label: __address__
       replacement: idrac-exporter.moc-monitoring.svc:9348
 
-  - job_name: "ipmi"
-    params:
-      module: ['default']
-    metrics_path: /ipmi
-    file_sd_configs:
-    - files:
-      - /etc/prometheus/targets/bmc_targets.yaml
-    relabel_configs:
-    - source_labels: [bmc_type]
-      regex: idrac|lenovo
-      action: keep
-    - source_labels: [__address__]
-      target_label: __param_target
-    - source_labels: [__param_target]
-      target_label: instance
-    - target_label: __address__
-      replacement: ipmi-exporter.moc-monitoring.svc:9290
-
   # SNMPv3, for the detail Redfish lacks: which subsystem made a Dell unhealthy
   # (iDRAC8 has no such breakdown over Redfish), and the text of the active
   # faults on Lenovo. The module follows bmc_type. iDRAC8 scrapes take 15-75 s.
