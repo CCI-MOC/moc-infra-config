@@ -1,0 +1,8 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nbde
+  annotations:
+    openshift.io/display-name: network bound disk encryption
+    # Holds the tang keys; deleting it would make NBDE-encrypted disks unbootable.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false

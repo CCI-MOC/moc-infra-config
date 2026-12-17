@@ -16,6 +16,7 @@ resources:
 - ../../bundles/longhorn
 - ../../bundles/librenms
 - ../../bundles/metallb-system
+- ../../bundles/nbde
 - ../../bundles/nmstate
 - ../../bundles/openshift-gitops-operator
 - ../../bundles/openshift-cert-manager-operator/
