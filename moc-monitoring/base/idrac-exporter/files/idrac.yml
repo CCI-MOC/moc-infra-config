@@ -1,6 +1,10 @@
 address: 0.0.0.0
 port: 9348
-timeout: 20
+# Per-request timeout in seconds. The exporter sends all of a host's Redfish
+# requests at once, and some FX2 iDRAC8s answer that burst in about 30s
+# (a healthy one takes 5-7s), so 20 timed out every request. This must stay
+# well under the idrac_exporter scrape_timeout (2m).
+timeout: 60
 # The login for every BMC comes from CONFIG_DEFAULT_USERNAME and
 # CONFIG_DEFAULT_PASSWORD (the idrac-credentials secret), so no hosts here.
 metrics:
