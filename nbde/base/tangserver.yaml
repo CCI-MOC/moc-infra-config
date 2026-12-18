@@ -1,0 +1,16 @@
+apiVersion: daemons.redhat.com/v1alpha1
+kind: TangServer
+metadata:
+  name: tangserver
+  namespace: nbde
+  annotations:
+    # Recreating it recreates the LoadBalancer service, which may get a new IP.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  healthScript: /usr/bin/tangd-health-check
+  image: registry.redhat.io/rhel9/tang
+  keyPath: /var/db/tang
+  persistentVolumeClaim: tangserver-pvc
+  replicas: 3
+  serviceListenPort: 80
+  version: latest
