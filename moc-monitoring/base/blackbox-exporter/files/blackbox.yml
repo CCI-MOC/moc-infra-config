@@ -15,3 +15,14 @@ modules:
         insecure_skip_verify: false
       preferred_ip_protocol: "ip4"  # defaults to "ip6"
       ip_protocol_fallback: false  # no fallback to "ip6"
+  # CMCs and SMMs have self-signed certificates, and take a few seconds to answer.
+  https_self_signed:
+    prober: http
+    timeout: 20s
+    http:
+      method: GET
+      fail_if_not_ssl: true
+      tls_config:
+        insecure_skip_verify: true
+      preferred_ip_protocol: "ip4"
+      ip_protocol_fallback: false
