@@ -17,13 +17,6 @@ route:
     receiver: 'dashboard-only'
 
 inhibit_rules:
-# An unreachable BMC fails its Redfish and SNMP scrapes too; only say it's
-# unreachable.
-- source_matchers:
-  - alertname="BMCUnreachable"
-  target_matchers:
-  - alertname=~"BMCRedfishScrapeFailing|BMCSNMPScrapeFailing"
-  equal: ['instance']
 - source_matchers:
   - alertname="TemperatureCritical"
   target_matchers:
