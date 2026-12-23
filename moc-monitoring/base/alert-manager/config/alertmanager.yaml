@@ -9,6 +9,12 @@ route:
   group_wait: 3m
   group_interval: 5m
   repeat_interval: 12h
+  routes:
+  # Hardware alerts on unassigned hardware (spares, ESI nodes) are only there
+  # for the dashboards, so we don't spam slack for now.
+  - matchers:
+    - cluster="unassigned"
+    receiver: 'dashboard-only'
 
 inhibit_rules:
 # An unreachable BMC fails its Redfish and SNMP scrapes too; only say it's
@@ -25,6 +31,7 @@ inhibit_rules:
   equal: ['instance', 'name']
 
 receivers:
+- name: 'dashboard-only'
 - name: 'slack-alert-notifications'
   slack_configs:
   - api_url_file: /etc/alertmanager/secrets/webhook

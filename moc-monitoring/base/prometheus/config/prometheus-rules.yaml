@@ -2,9 +2,11 @@
 # bmc_targets.yaml (see moc-monitoring/bmc-targets/), so alerts inherit them and
 # Alertmanager groups and formats on them.
 #
-# None of the BMC alerts cover cluster="unassigned" (ESI nodes, spares, dead
-# BMCs). That hardware is still scraped and shows in the dashboard's
-# "Unassigned hardware" row, but it never notifies.
+# The hardware alerts also cover cluster="unassigned" (ESI nodes, spares), so
+# the Problems dashboard and the Cluster Hardware spare picker show what's
+# wrong with them. Alertmanager routes those to a receiver that sends nothing.
+# The reachability alerts and HostPoweredOff skip unassigned hardware: many of
+# those BMCs have no monitoring account, and spares are off on purpose.
 #
 # The hardware alerts have keep_firing_for: 10m. Old BMCs, iDRAC8 most of
 # all, miss the odd scrape; without it every miss would resolve the alert and
@@ -225,7 +227,7 @@ groups:
 - name: hardware.redfish
   rules:
   - alert: HostHealthCritical
-    expr: idrac_system_health{status="Critical", cluster!="unassigned"}
+    expr: idrac_system_health{status="Critical"}
     for: 15m
     keep_firing_for: 10m
     labels:
@@ -239,7 +241,7 @@ groups:
       hardware: *hardware
 
   - alert: MemoryModuleUnhealthy
-    expr: idrac_memory_module_health{status!="OK", cluster!="unassigned"}
+    expr: idrac_memory_module_health{status!="OK"}
     for: 15m
     keep_firing_for: 10m
     labels:
@@ -249,7 +251,7 @@ groups:
       hardware: *hardware
 
   - alert: DriveUnhealthy
-    expr: idrac_storage_drive_health{status!="OK", cluster!="unassigned"}
+    expr: idrac_storage_drive_health{status!="OK"}
     for: 15m
     keep_firing_for: 10m
     labels:
@@ -259,7 +261,7 @@ groups:
       hardware: *hardware
 
   - alert: StorageVolumeUnhealthy
-    expr: idrac_storage_volume_health{status!="OK", cluster!="unassigned"}
+    expr: idrac_storage_volume_health{status!="OK"}
     for: 15m
     keep_firing_for: 10m
     labels:
@@ -270,7 +272,7 @@ groups:
       hardware: *hardware
 
   - alert: StorageControllerUnhealthy
-    expr: idrac_storage_health{status!="OK", cluster!="unassigned"}
+    expr: idrac_storage_health{status!="OK"}
     for: 15m
     keep_firing_for: 10m
     labels:
@@ -280,7 +282,7 @@ groups:
       hardware: *hardware
 
   - alert: ControllerBatteryUnhealthy
-    expr: idrac_dell_controller_battery_health{status!="OK", cluster!="unassigned"}
+    expr: idrac_dell_controller_battery_health{status!="OK"}
     for: 15m
     keep_firing_for: 10m
     labels:
@@ -291,7 +293,7 @@ groups:
       hardware: *hardware
 
   - alert: PowerSupplyUnhealthy
-    expr: idrac_power_supply_health{status!="OK", cluster!="unassigned"}
+    expr: idrac_power_supply_health{status!="OK"}
     for: 15m
     keep_firing_for: 10m
     labels:
@@ -301,7 +303,7 @@ groups:
       hardware: *hardware
 
   - alert: FanUnhealthy
-    expr: idrac_sensors_fan_health{status!="OK", cluster!="unassigned"}
+    expr: idrac_sensors_fan_health{status!="OK"}
     for: 15m
     keep_firing_for: 10m
     labels:
@@ -318,7 +320,7 @@ groups:
 - name: hardware.snmp
   rules:
   - alert: CMOSBatteryFailed
-    expr: snmp:component_health{name=~"(?i).*cmos.*", cluster!="unassigned"} > 0
+    expr: snmp:component_health{name=~"(?i).*cmos.*"} > 0
     for: 15m
     keep_firing_for: 10m
     labels:
@@ -329,7 +331,7 @@ groups:
       hardware: *hardware
 
   - alert: PowerRedundancyLost
-    expr: snmp:component_health{component="Power redundancy", cluster!="unassigned"} == 2
+    expr: snmp:component_health{component="Power redundancy"} == 2
     for: 15m
     keep_firing_for: 10m
     labels:
@@ -342,7 +344,7 @@ groups:
       hardware: *hardware
 
   - alert: TemperatureWarning
-    expr: snmp:component_health{component="Temperature", cluster!="unassigned"} == 1
+    expr: snmp:component_health{component="Temperature"} == 1
     for: 15m
     keep_firing_for: 10m
     labels:
@@ -355,7 +357,7 @@ groups:
       hardware: *hardware
 
   - alert: TemperatureCritical
-    expr: snmp:component_health{component="Temperature", cluster!="unassigned"} == 2
+    expr: snmp:component_health{component="Temperature"} == 2
     for: 5m
     keep_firing_for: 10m
     labels:
@@ -366,7 +368,7 @@ groups:
       hardware: *hardware
 
   - alert: VoltageCritical
-    expr: snmp:component_health{component="Voltage", name!~"(?i).*cmos.*", cluster!="unassigned"} == 2
+    expr: snmp:component_health{component="Voltage", name!~"(?i).*cmos.*"} == 2
     for: 15m
     keep_firing_for: 10m
     labels:
@@ -376,7 +378,7 @@ groups:
       hardware: *hardware
 
   - alert: FanCritical
-    expr: snmp:component_health{component="Fan", cluster!="unassigned"} == 2
+    expr: snmp:component_health{component="Fan"} == 2
     for: 15m
     keep_firing_for: 10m
     labels:
@@ -386,7 +388,7 @@ groups:
       hardware: *hardware
 
   - alert: ChassisIntrusion
-    expr: snmp:component_health{component="Intrusion", cluster!="unassigned"} > 0
+    expr: snmp:component_health{component="Intrusion"} > 0
     for: 15m
     keep_firing_for: 10m
     labels:
@@ -400,7 +402,7 @@ groups:
   # mostly "No bootable device found" and link down on unused LOM ports; they
   # show on the dashboard instead.
   - alert: LenovoActiveFault
-    expr: snmp:component_health{component="Active fault", cluster!="unassigned"} == 2
+    expr: snmp:component_health{component="Active fault"} == 2
     for: 15m
     keep_firing_for: 10m
     labels:
