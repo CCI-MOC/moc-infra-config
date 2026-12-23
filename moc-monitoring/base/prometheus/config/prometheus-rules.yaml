@@ -2,12 +2,11 @@
 # bmc_targets.yaml (see moc-monitoring/bmc-targets/), so alerts inherit them and
 # Alertmanager groups and formats on them.
 #
-# The hardware alerts also cover cluster="unassigned" (ESI nodes, spares), so
-# the Problems dashboard and the Cluster Hardware spare picker show what's
-# wrong with them. Alertmanager routes those to a receiver that sends nothing.
-# The reachability alerts and HostPoweredOff skip unassigned hardware: many of
-# those BMCs have no monitoring account, and spares are off on purpose. The
-# Chassis* alerts do cover it, since every CMC and SMM is unassigned.
+# The alerts also cover cluster="unassigned" (ESI nodes, spares), so the
+# Problems dashboard and the Cluster Hardware spare picker show what's wrong with
+# them. Alertmanager routes those to a receiver that sends nothing. Only
+# BMCUnreachable and HostPoweredOff skip them: many of the addresses are dead,
+# and spares are off on purpose.
 #
 # The hardware alerts have keep_firing_for: 10m. Old BMCs, iDRAC8 most of
 # all, miss the odd scrape; without it every miss would resolve the alert and
@@ -182,31 +181,29 @@ groups:
         The host may still be running, but out-of-band access and hardware
         monitoring for it are gone until the BMC is back.
 
-  - alert: BMCRedfishScrapeFailing
-    expr: up{job="idrac_exporter", cluster!="unassigned"} == 0
-    for: 30m
+  # One alert per BMC, whether one or both scrapes fail. Both the dashboard and
+  # Slack need to say which: the dashboard shows `name`, Slack the summary.
+  - alert: BMCNotReadable
+    expr: |
+      sum by (instance, cluster, role, node, node_name, bmc_type) (
+        (max_over_time(up{job="snmp"}[20m]) == bool 0)
+        or
+        2 * (max_over_time(up{job="idrac_exporter"}[20m]) == bool 0)
+      ) > 0
+      and on (instance) probe_success{job="idrac_ping"} == 1
+    for: 10m
+    keep_firing_for: 10m
     labels:
       severity: warning
+      name: &failing '{{ if eq $value 1.0 }}SNMP{{ else if eq $value 2.0 }}Redfish{{ else }}Redfish and SNMP{{ end }} failing'
     annotations:
-      summary: "Redfish scrape failing"
+      summary: *failing
       description: >-
-        idrac-exporter can't read this BMC over Redfish, so its component
-        health (memory, drives, PSUs, fans) isn't being checked. Usually the
-        monitoring account is missing or locked out on the BMC, or the BMC's web
-        service needs a reset.
-
-  - alert: BMCSNMPScrapeFailing
-    expr: up{job="snmp", cluster!="unassigned"} == 0
-    for: 30m
-    labels:
-      severity: warning
-    annotations:
-      summary: "SNMP scrape failing"
-      description: >-
-        snmp-exporter can't read this BMC over SNMPv3, so the battery, voltage,
-        temperature and fan checks, and on Lenovo the fault messages, aren't
-        running. Usually the monitoring account is missing or has no SNMPv3
-        keys on the BMC, or the BMC's SNMP agent needs a reset.
+        The BMC answers ping but some or all of the host's hardware isn't being
+        checked. If Redfish and SNMP both fail, the monitoring account is
+        probably missing or has another password. If only Redfish fails, the
+        BMC's web service may need a reset. If only SNMP fails, check the
+        account's SNMPv3 keys, or the BMC's SNMP agent may need a reset.
 
   - alert: ChassisUnreachable
     expr: probe_success{job="idrac_ping", bmc_type=~"cmc|smm"} == 0
