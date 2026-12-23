@@ -314,9 +314,10 @@ groups:
 
 # Health from SNMP (snmp-exporter, through snmp:component_health above) for
 # what Redfish doesn't alert on: batteries, voltages, temperatures, fans on the
-# dense Lenovo nodes (they belong to the enclosure), PSU redundancy, and the
-# Lenovo XCC's own fault messages. Components Redfish already alerts on (DIMMs,
-# drives, volumes, controllers, PSUs) are left to the Redfish rules above.
+# dense Lenovo nodes (they belong to the enclosure), PSU redundancy, the number
+# of GPUs, and the Lenovo XCC's own fault messages. Components Redfish already
+# alerts on (DIMMs, drives, volumes, controllers, PSUs) are left to the Redfish
+# rules above.
 - name: hardware.snmp
   rules:
   - alert: CMOSBatteryFailed
@@ -410,6 +411,27 @@ groups:
     annotations:
       summary: "{{ $labels.name }}"
       description: "From the XCC's list of active faults, the same text its web UI shows."
+      hardware: *hardware
+
+  # All our GPU nodes have 4. The second half catches a node that lost them all,
+  # which has no series left to count. Kept short on purpose: a GPU that drops out
+  # and comes back may be failing.
+  - alert: GPUMissing
+    expr: |
+      (
+        count by (instance, cluster, role, node, node_name, bmc_type) (adapterGPUFunctionIndex{adapterGPUFunctionGpuVPDManufacturer!=""})
+        or on (instance)
+        0 * (up{job="snmp", role="gpu"} == 1)
+      ) < 4
+    for: 10m
+    keep_firing_for: 10m
+    labels:
+      severity: critical
+    annotations:
+      summary: "{{ $value }} of 4 GPUs detected"
+      description: >-
+        The BMC sees fewer GPUs than the node should have. The GPU table on the
+        Host Hardware dashboard shows which slots are still there.
       hardware: *hardware
 
 - name: esi.blackbox.alerts
