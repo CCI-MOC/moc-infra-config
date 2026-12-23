@@ -152,23 +152,23 @@
         "type": "custom",
         "multi": false,
         "includeAll": false,
-        "query": "Hide : unassigned,Show : ^$",
+        "query": "Show : none,Hide : unassigned",
         "options": [
           {
-            "text": "Hide",
-            "value": "unassigned",
+            "text": "Show",
+            "value": "none",
             "selected": true
           },
           {
-            "text": "Show",
-            "value": "^$",
+            "text": "Hide",
+            "value": "unassigned",
             "selected": false
           }
         ],
         "current": {
           "selected": true,
-          "text": "Hide",
-          "value": "unassigned"
+          "text": "Show",
+          "value": "none"
         }
       },
       {
@@ -607,7 +607,7 @@
       "id": 7,
       "type": "table",
       "title": "Active problems",
-      "description": "Every firing alert, newest first. Started is when the condition began (the alert's `for` delay comes on top of that before it notifies). Set Unassigned to Show to include spares and other unassigned hardware, which never notify.\n\nClick a node or BMC for that host's hardware; click a problem to silence it on that host, which is how we acknowledge one.",
+      "description": "Every firing alert, newest first. Started is when the condition began (the alert's `for` delay comes on top of that before it notifies). Set Unassigned to Hide to leave out spares and other unassigned hardware, which never notify.\n\nClick a node or BMC for that host's hardware; click a problem to silence it on that host, which is how we acknowledge one.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
