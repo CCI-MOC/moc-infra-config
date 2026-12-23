@@ -251,18 +251,28 @@ groups:
 # Component health from Redfish (idrac-exporter).
 - name: hardware.redfish
   rules:
+  # Stays quiet when a component alert explains it, even a warning: a dead CMOS
+  # battery or a DIMM at Warning is enough to turn a Dell Critical. The longer
+  # `for` lets the component alerts fire first; SNMP can lag Redfish by minutes.
   - alert: HostHealthCritical
-    expr: idrac_system_health{status="Critical"}
-    for: 15m
+    expr: |
+      idrac_system_health{status="Critical"}
+      unless on (instance)
+      ALERTS{
+        alertstate="firing",
+        status!="Unknown",
+        alertname=~"MemoryModuleUnhealthy|DriveUnhealthy|StorageVolumeUnhealthy|StorageControllerUnhealthy|ControllerBatteryUnhealthy|PowerSupplyUnhealthy|FanUnhealthy|CMOSBatteryFailed|PowerRedundancyLost|TemperatureCritical|VoltageCritical|FanCritical|ChassisIntrusion|LenovoActiveFault"
+      }
+    for: 25m
     keep_firing_for: 10m
     labels:
       severity: critical
     annotations:
-      summary: "System health is Critical"
+      summary: "System health is Critical, cause unknown"
       description: >-
-        The BMC's overall health rollup is Critical. Look for a component alert
-        on the same host, or open the host on the Host Hardware dashboard: its
-        "Why health isn't OK" and BMC events tables show what's behind it.
+        The BMC's overall health rollup is Critical and no component alert
+        explains it. Open the host on the Host Hardware dashboard: its "Why
+        health isn't OK" and BMC events tables may show what's behind it.
       hardware: *hardware
 
   - alert: MemoryModuleUnhealthy
