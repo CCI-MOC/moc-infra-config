@@ -66,23 +66,7 @@ scrape_configs:
     - target_label: __address__
       replacement: snmp-exporter.moc-monitoring.svc:9116
 
-  # Ping and web UI checks cover every BMC, chassis CMCs included.
-  - job_name: "idrac_web"
-    file_sd_configs:
-    - files:
-      - /etc/prometheus/targets/bmc_targets.yaml
-    metrics_path: /probe
-    params:
-      module:
-      - http_302
-    relabel_configs:
-    - source_labels: [__address__]
-      target_label: __param_target
-    - source_labels: [__param_target]
-      target_label: instance
-    - target_label: __address__
-      replacement: blackbox-exporter.moc-monitoring.svc:9115
-
+  # Ping covers every BMC, chassis CMCs and SMMs included.
   - job_name: "idrac_ping"
     file_sd_configs:
     - files:
@@ -123,7 +107,7 @@ scrape_configs:
     static_configs:
       - targets:
         - https://esi.massopen.cloud:13696  # neutron
-        - https://esi.massopen.cloud:13000  # keystone
+        - https://esi.massopen.cloud:13000/v3  # keystone; / answers 300
         - https://esi.massopen.cloud:13050  # ironic inspector
         - https://esi.massopen.cloud:13385  # ironic
     metrics_path: /probe
@@ -141,11 +125,11 @@ scrape_configs:
   - job_name: "esi_http_horizon_probe"
     static_configs:
       - targets:
-        - esi.massopen.cloud  # horizon
+        - https://esi.massopen.cloud/dashboard
     metrics_path: /probe
     params:
       module:
-      - http_302
+      - http_2xx
     relabel_configs:
     - source_labels: [__address__]
       target_label: __param_target
